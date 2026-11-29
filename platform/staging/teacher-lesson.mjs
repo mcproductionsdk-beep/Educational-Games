@@ -29,7 +29,13 @@ export function teacherLesson(root,record,openResults=false){
   const groups=s.review?.slice(-(s.sections?.length||0))||[];
   const titles={en:['Practice results','Fill the blanks','Test'],es:['Resultados de práctica','Completa los espacios','Prueba'],de:['Übungsergebnisse','Lückentext','Test'],fr:['Résultats','Texte à trous','Test'],it:['Risultati','Completa gli spazi','Test'],da:['Resultater','Udfyld hullerne','Test'],nb:['Resultater','Fyll inn','Test'],sv:['Resultat','Fyll i luckorna','Test']};
   const [results,gap,test]=titles[lang]||titles.en;
-  appendScores(review,s,{results,gap,test,sectionName:(_,i)=>groups[i]?.title||'Section '+(i+1)});
+  appendScores(review,s,{lang,results,gap,test,sectionName:(_,i)=>groups[i]?.title||'Section '+(i+1)});
+  if(s.writtenFeedback?.length){
+   const details=node('details');
+   details.append(node('summary','Review written responses ('+s.writtenFeedback.length+')'));
+   for(const item of s.writtenFeedback)details.append(node('h4',item.prompt),node('p',item.answer),node('p','Model answer · '+item.model));
+   review.append(details);
+  }
   if(s.review)appendReview(review,s.review,lang);
   else{
    review.append(node('p','This earlier attempt was saved before full answer reviews were available.'));
