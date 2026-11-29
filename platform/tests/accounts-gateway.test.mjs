@@ -80,3 +80,13 @@ test('Lesson Lab accepts both paid plans and blocks free and unknown plans',asyn
   assert.equal(calls,allowed?1:0,plan);
  }
 });
+
+test('attempt start forwards only public POST without credentials',async()=>{
+ const id='668f7475-8c19-45ed-b273-8b3a820c1e05',path='/shared-sets/'+id+'/attempt/start';
+ let calls=0;
+ const env={ACCOUNTS_SERVICE:{async fetch(r){calls++;assert.equal(r.url,site+path);assert.equal(r.headers.get('Cookie'),null);assert.equal(r.headers.get('Authorization'),null);assert.deepEqual(await r.json(),{attempt:'fixture'});return Response.json({token:'fixture'});}}};
+ const response=await gateway.fetch(new Request(site+path,{method:'POST',headers:{'Content-Type':'application/json',Cookie:'private',Authorization:'Bearer private'},body:'{"attempt":"fixture"}'}),env);
+ assert.equal(response.status,200);
+ for(const req of [new Request(site+path),new Request(site+path+'?extra=1',{method:'POST'}),new Request(site+path+'/extra',{method:'POST'})])assert.equal((await gateway.fetch(req,env)).status,404);
+ assert.equal(calls,1);
+});
