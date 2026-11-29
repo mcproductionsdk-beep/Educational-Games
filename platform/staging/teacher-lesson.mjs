@@ -36,8 +36,47 @@ export function teacherLesson(root,record,openResults=false){
    for(const item of s.writtenFeedback||[])review.append(node('p',item.prompt),node('p',item.answer),node('p',item.model));
   }
  };
+ function deletionControls(){
+  const controls=node('div');
+  function action(label,all){
+   const trigger=node('button',label);
+   trigger.type='button';
+   trigger.onclick=()=>{
+    const row=rows[Number(select.value)];
+    if(!all&&!row?.attempt_id)return;
+    const dialog=node('dialog');
+    dialog.setAttribute('aria-label',label);
+    const message=all?'Delete every submission for '+record.title+'?':'Delete the submission from '+row.nickname+'?';
+    const cancel=node('button','Keep results'),confirm=node('button',all?'Delete all submissions':'Delete submission');
+    const status=node('p');status.setAttribute('role','status');
+    dialog.append(node('h3',message),node('p','Deleted results cannot be recovered. You can reuse the lesson link.'),cancel,confirm,status);
+    controls.append(dialog);
+    dialog.onclose=()=>dialog.remove();
+    cancel.onclick=()=>dialog.close();
+    confirm.onclick=async()=>{
+     confirm.disabled=cancel.disabled=true;
+     dialog.oncancel=e=>e.preventDefault();
+     try{
+      const ctx=await fetch('/library/context',{cache:'no-store'});
+      if(!ctx.ok)throw Error();
+      const {csrf}=await ctx.json();
+      const res=await fetch('/library/sets/'+record.set_id+'/results',{method:'DELETE',headers:{'Content-Type':'application/json','X-Library-CSRF':csrf},body:JSON.stringify(all?{all:true}:{attempt_id:row.attempt_id})});
+      if(!res.ok)throw Error();
+      dialog.close();await results(0,++generation);
+     }catch{
+      status.textContent='Could not confirm deletion. Close and refresh the results before retrying.';
+      cancel.disabled=false;dialog.oncancel=null;
+     }
+    };
+    dialog.showModal();cancel.focus();
+   };
+   controls.append(trigger);
+  }
+  action('Delete selected submission',false);action('Delete all submissions',true);
+  return controls;
+ }
  async function results(offset,version){
-  const more=panel.querySelector('button');if(more)more.disabled=true;
+  const more=panel.querySelector('[data-more]');if(more)more.disabled=true;
   try{
    const res=await fetch('/library/sets/'+record.set_id+'/results?offset='+offset,{credentials:'same-origin',cache:'no-store',redirect:'error'});
    if(!res.ok)throw Error();
@@ -50,8 +89,8 @@ export function teacherLesson(root,record,openResults=false){
     const option=node('option',row.nickname+' · '+new Date(row.submitted_at).toLocaleString());option.value=String(rows.length);
     rows.push(row);select.append(option);
    }
-   if(!offset){panel.append(chooser,review);select.selectedIndex=0;select.onchange();}
-   if(data.next_offset!==null){const next=node('button','Show more results');next.onclick=()=>results(data.next_offset,version);panel.append(next);}
+   if(!offset){panel.append(chooser,deletionControls(),review);select.selectedIndex=0;select.onchange();}
+   if(data.next_offset!==null){const next=node('button','Show more results');next.dataset.more='true';next.onclick=()=>results(data.next_offset,version);panel.append(next);}
   }catch{
    if(version!==generation)return;
    if(!offset)panel.replaceChildren();
