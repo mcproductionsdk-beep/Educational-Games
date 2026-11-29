@@ -12,7 +12,7 @@ test('library client surfaces quota and conflict errors and refreshes CSRF after
   if(path.endsWith('context')){contexts++;return Response.json({csrf:'x'.repeat(43)});}
   return mode==='normal'?Response.json({folders:[]}):Response.json({error:mode},{status:mode==='SIGN_IN_REQUIRED'?401:409});
  }});
- await client.context();mode='SET_LIMIT_REACHED';await assert.rejects(()=>client.createFolder('x'),e=>e instanceof LibraryError&&/five/.test(e.message));
+ await client.context();mode='SET_LIMIT_REACHED';await assert.rejects(()=>client.createFolder('x'),e=>e instanceof LibraryError&&e.code==='SET_LIMIT_REACHED');
  mode='REVISION_CONFLICT';await assert.rejects(()=>client.remove({set_id:'668f7475-8c19-45ed-b273-8b3a820c1e05',revision:1}),e=>/draft is still here/.test(e.message));
  mode='SIGN_IN_REQUIRED';await assert.rejects(()=>client.folders());mode='normal';await client.createFolder('x');assert.equal(contexts,2);
 });
@@ -41,4 +41,24 @@ test('stable share URLs reuse the server ID and public retrieval omits credentia
 test('saved-draft comparison ignores object key order and detects content or direction edits',async()=>{
  const {sameLibraryPayload}=await import('../staging/library-client.mjs');const a={family:'sentence',schemaVersion:1,title:'A',promptLanguage:'en-US',language:'es-ES',pairs:[['Hello','Hola']],metadata:{topic:'Greetings',columnOrder:'target-first',source:'custom'}};
  assert.equal(sameLibraryPayload(a,{metadata:{source:'custom',columnOrder:'target-first',topic:'Greetings'},pairs:a.pairs,language:a.language,promptLanguage:a.promptLanguage,title:a.title,schemaVersion:1,family:'sentence'}),true);assert.equal(sameLibraryPayload(a,{...a,title:'B'}),false);assert.equal(sameLibraryPayload(a,{...a,metadata:{...a.metadata,columnOrder:'english-first'}}),false);
+});
+
+test('teacher result changes use the authenticated Library mutation contract',async()=>{
+ const calls=[];
+ const client=createLibraryClient({fetcher:async(path,options)=>{
+  calls.push({path,options});
+  return Response.json(path.endsWith('/context')?{csrf:'x'.repeat(43)}:{});
+ }});
+ const id='668f7475-8c19-45ed-b273-8b3a820c1e05',attempt='086302b9-a3ff-4560-9833-67c23b99ddfc';
+ await client.markResult(id,attempt,4,1);
+ await client.markResult(id,attempt,4,null);
+ await client.deleteResults(id,attempt);
+ await client.deleteResults(id);
+ assert.deepEqual(calls.slice(1).map(({path,options})=>{
+  assert.equal(path,'/library/sets/'+id+'/results');
+  assert.equal(options.credentials,'same-origin');
+  assert.equal(options.headers['X-Library-CSRF'],'x'.repeat(43));
+  return [options.method,JSON.parse(options.body)];
+ }),[['PATCH',{attempt_id:attempt,question:4,mark:1}],['PATCH',{attempt_id:attempt,question:4,mark:null}],
+  ['DELETE',{attempt_id:attempt}],['DELETE',{all:true}]]);
 });

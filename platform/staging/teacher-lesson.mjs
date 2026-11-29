@@ -1,3 +1,4 @@
+import {createLibraryClient} from './library-client.mjs';
 import {appendReview,appendScores} from './answer-review.mjs';
 const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 export function teacherLesson(root,record,openResults=false){
@@ -18,7 +19,11 @@ export function teacherLesson(root,record,openResults=false){
  }
  const passage=node('p',lesson.text);passage.className='bt-lesson-text';
  body.append(nav,passage);root.replaceChildren(box);
- let generation=0;
+ let generation=0,mutating=false;
+ const client=createLibraryClient();
+ const status=node('p');status.setAttribute('role','status');
+ const bulk=node('button','Delete all results');bulk.type='button';
+ bulk.onclick=()=>removeResult();
  const select=node('select'),review=node('article'),rows=[];
  review.className='lesson-attempt-review';
  const chooser=node('label','Choose a student');chooser.append(select);
@@ -35,23 +40,68 @@ export function teacherLesson(root,record,openResults=false){
    review.append(node('p','This earlier attempt was saved before full answer reviews were available.'));
    for(const item of s.writtenFeedback||[])review.append(node('p',item.prompt),node('p',item.answer),node('p',item.model));
   }
+  if(s.writtenFeedback?.length){
+   const marks=node('fieldset');marks.append(node('legend','Written responses · teacher marks'));
+   for(const item of s.writtenFeedback){
+    const label=node('label','Question '+item.number+' · '+item.prompt);
+    const control=node('select');
+    for(const [value,text] of [['','Unmarked'],['0','0 / 1'],['1','1 / 1']]){
+     const option=node('option',text);option.value=value;control.append(option);
+    }
+    const previous=String(s.manualMarks?.[item.number]??'');
+    control.value=previous;
+    control.onchange=async()=>{
+     if(mutating){control.value=previous;return;}
+     const mark=control.value===''?null:Number(control.value);
+     const ok=await mutate(()=>client.markResult(record.set_id,row.attempt_id,item.number,mark),'Mark saved.');
+     if(ok){s.manualMarks??={};if(mark===null)delete s.manualMarks[item.number];else s.manualMarks[item.number]=mark;}
+     if(select.value===String(rows.indexOf(row)))select.onchange();
+    };
+    label.append(control);marks.append(label);
+   }
+   review.append(marks);
+  }
+  const remove=node('button','Delete this result');remove.type='button';remove.onclick=()=>removeResult(row);review.append(remove);
  };
+ async function mutate(action,message){
+  if(mutating)return false;
+  mutating=true;const version=generation;
+  select.disabled=bulk.disabled=true;
+  review.querySelectorAll('select,button').forEach(element=>element.disabled=true);
+  try{
+   await action();
+   if(version===generation)status.textContent=message;
+   return true;
+  }catch{
+   if(version===generation)status.textContent='The change could not be saved. Refresh the results and try again.';
+   return false;
+  }finally{
+   mutating=false;select.disabled=bulk.disabled=false;
+   review.querySelectorAll('select,button').forEach(element=>element.disabled=false);
+  }
+ }
+ async function removeResult(row){
+  if(mutating||!confirm(row?'Delete this student result?':'Delete every student result for this lesson?'))return;
+  const version=++generation;
+  const ok=await mutate(()=>client.deleteResults(record.set_id,row?.attempt_id),row?'Result deleted.':'Results deleted.');
+  if(ok&&version===generation)await results(0,version);
+ }
  async function results(offset,version){
-  const more=panel.querySelector('button');if(more)more.disabled=true;
+  const more=panel.querySelector('[data-more-results]');if(more)more.disabled=true;
   try{
    const res=await fetch('/library/sets/'+record.set_id+'/results?offset='+offset,{credentials:'same-origin',cache:'no-store',redirect:'error'});
    if(!res.ok)throw Error();
    const data=await res.json();
    if(version!==generation)return;
-   if(!offset){rows.length=0;select.replaceChildren();review.replaceChildren();panel.replaceChildren(node('h3','Student results'));}
+   if(!offset){rows.length=0;select.replaceChildren();review.replaceChildren();panel.replaceChildren(node('h3','Student results'),status);}
    more?.remove();
    if(!data.results.length&&!offset){panel.append(node('p','No student results yet. Completed tests from the shared Full lesson link will appear here.'));return;}
    for(const row of data.results){
     const option=node('option',row.nickname+' · '+new Date(row.submitted_at).toLocaleString());option.value=String(rows.length);
     rows.push(row);select.append(option);
    }
-   if(!offset){panel.append(chooser,review);select.selectedIndex=0;select.onchange();}
-   if(data.next_offset!==null){const next=node('button','Show more results');next.onclick=()=>results(data.next_offset,version);panel.append(next);}
+   if(!offset){panel.append(chooser,bulk,review);select.selectedIndex=0;select.onchange();}
+   if(data.next_offset!==null){const next=node('button','Show more results');next.dataset.moreResults='';next.onclick=()=>results(data.next_offset,version);panel.append(next);}
   }catch{
    if(version!==generation)return;
    if(!offset)panel.replaceChildren();
@@ -60,7 +110,7 @@ export function teacherLesson(root,record,openResults=false){
   }
  }
  button.onclick=()=>{
-  panel.hidden=!panel.hidden;body.hidden=!panel.hidden;generation++;
+  status.textContent='';panel.hidden=!panel.hidden;body.hidden=!panel.hidden;generation++;
   button.textContent=panel.hidden?'See student results':'Back to lesson';button.setAttribute('aria-expanded',String(!panel.hidden));
   if(!panel.hidden){panel.replaceChildren(node('p','Loading student results…'));void results(0,generation);}
  };
