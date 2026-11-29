@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {chromium} from 'playwright';
+
+const origin='https://lesson-results.invalid';
+const set='668f7475-8c19-45ed-b273-8b3a820c1e05';
+const resultPath='/library/sets/'+set+'/results';
+const snapshot='#v2.'+Buffer.from(JSON.stringify({text:'Fictional lesson text',settings:{instruction:'en'}})).toString('base64url');
+const fixture={title:'Fictional lesson',set_id:set,payload:{snapshot}};
+const first={attempt_id:'086302b9-a3ff-4560-9833-67c23b99ddfc',nickname:'Learner A',submitted_at:2,scores:{
+ correctTest:1,totalTest:2,writtenFeedback:[{number:3,prompt:'Explain',answer:'Example',model:'Model response'}]
+}};
+const second={attempt_id:'086302b9-a3ff-4560-9833-67c23b99ddfd',nickname:'Learner B',submitted_at:1,scores:{correctTest:1,totalTest:1}};
+let results=[first,second];
+const browser=await chromium.launch({headless:true});
+try{
+ const page=await browser.newPage({viewport:{width:390,height:740}});
+ const errors=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ await page.route('**/*',async route=>{
+  const req=route.request(),url=new URL(req.url());
+  if(url.origin!==origin)return route.abort();
+  const json=(body)=>route.fulfill({json:body});
+  if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:`<!doctype html><main></main><script type="module">
+   import {teacherLesson} from '/teacher-lesson.mjs';
+   teacherLesson(document.querySelector('main'),${JSON.stringify(fixture)},true);
+   </script>`});
+  if(['/teacher-lesson.mjs','/library-client.mjs','/answer-review.mjs'].includes(url.pathname)){
+   const body=await readFile(new URL('../staging'+url.pathname,import.meta.url),'utf8');
+   return route.fulfill({contentType:'text/javascript',body});
+  }
+  if(url.pathname==='/library/context')return json({csrf:'x'.repeat(43)});
+  if(url.pathname!==resultPath)return route.abort();
+  if(req.method()==='GET')return json({results,next_offset:null});
+  assert.equal(req.headers()['x-library-csrf'],'x'.repeat(43));
+  const input=req.postDataJSON();
+  if(req.method()==='PATCH'){
+   assert.equal(input.attempt_id,first.attempt_id);
+   assert.equal(input.question,3);
+   first.scores.manualMarks??={};
+   if(input.mark===null)delete first.scores.manualMarks[3];else first.scores.manualMarks[3]=input.mark;
+   return json({question:3,mark:input.mark});
+  }
+  assert.equal(req.method(),'DELETE');
+  const before=results.length;
+  results=results.filter(row=>!input.all&&row.attempt_id!==input.attempt_id);
+  return json({deleted:before-results.length});
+ });
+ await page.goto(origin);
+ const mark=page.getByLabel('Question 3 · Explain');
+ await mark.selectOption('1');
+ await page.getByRole('status').filter({hasText:'Mark saved.'}).waitFor();
+ assert.equal(first.scores.manualMarks[3],1);
+ await page.reload();
+ await mark.waitFor();
+ assert.equal(await mark.inputValue(),'1');
+ const chooser=page.getByLabel('Choose a student');
+ await chooser.selectOption('1');
+ assert.equal(await mark.count(),0);
+ await chooser.selectOption('0');
+ await mark.selectOption('');
+ await page.getByRole('status').filter({hasText:'Mark saved.'}).waitFor();
+ assert.equal(first.scores.manualMarks[3],undefined);
+ page.once('dialog',dialog=>void dialog.dismiss());
+ await page.getByRole('button',{name:'Delete this result'}).click();
+ assert.equal(results.length,2);
+ page.once('dialog',dialog=>void dialog.accept());
+ await page.getByRole('button',{name:'Delete this result'}).click();
+ await chooser.getByRole('option',{name:/Learner A/}).waitFor({state:'detached'});
+ assert.equal(results.length,1);
+ page.once('dialog',dialog=>void dialog.accept());
+ await page.getByRole('button',{name:'Delete all results'}).click();
+ await page.getByText('No student results yet.',{exact:false}).waitFor();
+ assert.equal(results.length,0);
+ assert.deepEqual(errors,[]);
+ console.log('Teacher results browser regression passed');
+}finally{
+ await browser.close();
+}
