@@ -106,3 +106,8 @@ body > header .stage-label { font-size:10px; margin:0; padding-top:4px; }
 }
 @view-transition { navigation:auto; }
 ::view-transition-old(root), ::view-transition-new(root) { animation:none; }
+
+@media print {
+  body:has(.lesson-attempt-review) header, .bt-teacher-lesson button, .bt-teacher-lesson label:has(select) { display: none !important; }
+  .lesson-attempt-review li, main.student li { break-inside: avoid; }
+}

@@ -12,7 +12,7 @@ test('library client surfaces quota and conflict errors and refreshes CSRF after
   if(path.endsWith('context')){contexts++;return Response.json({csrf:'x'.repeat(43)});}
   return mode==='normal'?Response.json({folders:[]}):Response.json({error:mode},{status:mode==='SIGN_IN_REQUIRED'?401:409});
  }});
- await client.context();mode='SET_LIMIT_REACHED';await assert.rejects(()=>client.createFolder('x'),e=>e instanceof LibraryError&&/five/.test(e.message));
+ await client.context();mode='SET_LIMIT_REACHED';await assert.rejects(()=>client.createFolder('x'),e=>e instanceof LibraryError&&/new-set allowance/.test(e.message));
  mode='REVISION_CONFLICT';await assert.rejects(()=>client.remove({set_id:'668f7475-8c19-45ed-b273-8b3a820c1e05',revision:1}),e=>/draft is still here/.test(e.message));
  mode='SIGN_IN_REQUIRED';await assert.rejects(()=>client.folders());mode='normal';await client.createFolder('x');assert.equal(contexts,2);
 });
