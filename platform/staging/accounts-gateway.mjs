@@ -43,8 +43,8 @@ export default {
     return new Response(response.body,{status:response.status,headers:safe});
    }catch{return Response.json({error:'BILLING_UNAVAILABLE'},{status:503,headers});}
   }
-  if(url.pathname.startsWith('/shared-sets/')&&url.pathname.endsWith('/attempt')){
-   if(url.origin!==origin||url.search||!/^\/shared-sets\/[a-f0-9-]{36}\/attempt$/.test(url.pathname)||request.method!=='POST')return new Response('Not found',{status:404,headers});
+  if(url.pathname.startsWith('/shared-sets/')&&(url.pathname.endsWith('/attempt')||url.pathname.endsWith('/attempt/start'))){
+   if(url.origin!==origin||url.search||!/^\/shared-sets\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\/attempt(?:\/start)?$/.test(url.pathname)||request.method!=='POST')return new Response('Not found',{status:404,headers});
    const forwarded=new Request(url.href,{method:'POST',headers:{'Content-Type':request.headers.get('Content-Type')||''},body:request.body,duplex:'half'});
    return env.ACCOUNTS_SERVICE.fetch(forwarded);
   }
