@@ -29,7 +29,7 @@ export function createLibraryClient({fetcher=fetch,timeout=12000}={}){
 
 const SHARE_ID=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 export function libraryShareUrl(id,origin){
- if(!SHARE_ID.test(id)||origin!=='https://feature-accounts-ui.bt-vocabulary-platform-staging.pages.dev')throw new LibraryError('LIBRARY_UNAVAILABLE');
+ if(!SHARE_ID.test(id)||!['https://feature-accounts-ui.bt-vocabulary-platform-staging.pages.dev','https://bt-lesson-lab-rehearsal-shell.pages.dev'].includes(origin))throw new LibraryError('LIBRARY_UNAVAILABLE');
  return origin+'/#shared-set='+id;
 }
 export function sameLibraryPayload(a,b){
