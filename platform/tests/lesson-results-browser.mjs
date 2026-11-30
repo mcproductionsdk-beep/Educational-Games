@@ -65,6 +65,8 @@ try{
  await testResults.locator('summary').waitFor();
  assert.equal(await preparation.getAttribute('open'),null);
  assert.equal(await testResults.getAttribute('open'),null);
+ assert.equal(await testResults.getByLabel('Question 3 · Explain').count(),1);
+ assert.equal(await mark.isVisible(),false);
  await preparation.locator('summary').click();
  await page.getByText('Listen first',{exact:true}).waitFor();
  await testResults.locator('summary').click();
@@ -73,7 +75,9 @@ try{
  await mark.selectOption('1');
  await page.getByRole('status').filter({hasText:'Mark saved.'}).waitFor();
  assert.equal(first.scores.manualMarks[3],1);
+ await mark.waitFor();
  await page.reload();
+ await testResults.locator('summary').click();
  await mark.waitFor();
  assert.equal(await mark.inputValue(),'1');
  await page.getByText('Combined test score · 2 / 3',{exact:true}).waitFor();
@@ -81,6 +85,7 @@ try{
  await chooser.selectOption('1');
  assert.equal(await mark.count(),0);
  await chooser.selectOption('0');
+ await testResults.locator('summary').click();
  await mark.selectOption('');
  await page.getByRole('status').filter({hasText:'Mark saved.'}).waitFor();
  assert.equal(first.scores.manualMarks[3],undefined);
