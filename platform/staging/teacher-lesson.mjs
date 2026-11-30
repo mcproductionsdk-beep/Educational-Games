@@ -46,7 +46,7 @@ export function teacherLesson(root,record,openResults=false){
     (pending?' · '+pending+' awaiting marking':''));
    total.className='result-score';review.append(total);
   }
-  if(s.review)appendReview(review,s.review,lang);
+  if(s.review)appendReview(review,s.review,lang,Number.isInteger(s.totalTest)?s.sections?.length||1:0);
   else{
    review.append(node('p','This earlier attempt was saved before full answer reviews were available.'));
    for(const item of s.writtenFeedback||[])review.append(node('p',item.prompt),node('p',item.answer),node('p',item.model));
