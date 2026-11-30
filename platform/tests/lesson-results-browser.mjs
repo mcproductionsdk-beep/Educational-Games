@@ -10,7 +10,13 @@ const resultPath='/library/sets/'+set+'/results';
 const snapshot='#v2.'+Buffer.from(JSON.stringify({text:'Fictional lesson text',settings:{instruction:'en'}})).toString('base64url');
 const fixture={title:'Fictional lesson',set_id:set,payload:{snapshot}};
 const first={attempt_id:'086302b9-a3ff-4560-9833-67c23b99ddfc',nickname:'Learner A',submitted_at:2,scores:{
- correctTest:1,totalTest:2,writtenFeedback:[{number:3,prompt:'Explain',answer:'Example',model:'Model response'}]
+ correctTest:1,totalTest:2,writtenFeedback:[{number:3,prompt:'Explain',answer:'Example',model:'Model response'}],
+ sections:[{correct:1,total:1},{correct:0,total:1}],
+ review:[
+  {title:'Listen',items:[{prompt:'Listen first',answer:['Example']}]},
+  {title:'Explicit and implicit information',items:[{prompt:'Identify the detail',answer:['Example']}]},
+  {title:'Connections',items:[{prompt:'Explain',answer:['Example'],model:'Model response'}]}
+ ]
 }};
 const second={attempt_id:'086302b9-a3ff-4560-9833-67c23b99ddfd',nickname:'Learner B',submitted_at:1,scores:{correctTest:1,totalTest:1}};
 let results=[first,second];
@@ -54,6 +60,15 @@ try{
  });
  await page.goto(origin);
  const mark=page.getByLabel('Question 3 · Explain');
+ const preparation=page.locator('details').filter({has:page.getByRole('heading',{name:'Preparation'})});
+ const testResults=page.locator('details').filter({has:page.getByRole('heading',{name:'Test Results'})});
+ await testResults.locator('summary').waitFor();
+ assert.equal(await preparation.getAttribute('open'),null);
+ assert.equal(await testResults.getAttribute('open'),null);
+ await preparation.locator('summary').click();
+ await page.getByText('Listen first',{exact:true}).waitFor();
+ await testResults.locator('summary').click();
+ assert.deepEqual(await testResults.locator('ol').evaluateAll(lists=>lists.map(list=>list.start)),[1,2]);
  await page.getByText('Combined test score · 1 / 3 · 1 awaiting marking',{exact:true}).waitFor();
  await mark.selectOption('1');
  await page.getByRole('status').filter({hasText:'Mark saved.'}).waitFor();
