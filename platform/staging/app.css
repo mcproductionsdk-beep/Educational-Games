@@ -106,3 +106,21 @@ body > header .stage-label { font-size:10px; margin:0; padding-top:4px; }
 }
 @view-transition { navigation:auto; }
 ::view-transition-old(root), ::view-transition-new(root) { animation:none; }
+
+
+/* Keep the score summary and marking controls readable in teacher results. */
+.bt-teacher-lesson .lesson-attempt-review h2 {
+  font-size:clamp(1.5rem,3vw,2rem);
+}
+.bt-teacher-lesson .lesson-attempt-review .result-score {
+  font-size:clamp(1.5rem,3.8vw,2.25rem);
+  line-height:1.25;
+  margin:.6em 0;
+}
+.bt-teacher-lesson .lesson-attempt-review .exam-breakdown {
+  font-size:1.125rem;
+}
+.bt-teacher-lesson .lesson-attempt-review fieldset label {
+  color:inherit;
+  font-size:1rem;
+}
