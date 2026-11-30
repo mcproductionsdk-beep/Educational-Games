@@ -107,7 +107,6 @@ body > header .stage-label { font-size:10px; margin:0; padding-top:4px; }
 @view-transition { navigation:auto; }
 ::view-transition-old(root), ::view-transition-new(root) { animation:none; }
 
-
 /* Keep the score summary and marking controls readable in teacher results. */
 .bt-teacher-lesson .lesson-attempt-review h2 {
   font-size:clamp(1.5rem,3vw,2rem);
@@ -124,3 +123,27 @@ body > header .stage-label { font-size:10px; margin:0; padding-top:4px; }
   color:inherit;
   font-size:1rem;
 }
+.bt-teacher-lesson .lesson-score-box {
+  background:#e1f3dc;
+  border:2px solid #50794b;
+  padding:clamp(.85rem,2vw,1.5rem);
+  margin-bottom:1rem;
+}
+.bt-teacher-lesson .lesson-score-box h2 {margin-top:0}
+.bt-teacher-lesson .lesson-review-details {
+  border:1px solid #8494a6;
+  padding:.75rem 1rem;
+  margin-bottom:1rem;
+}
+.bt-teacher-lesson .lesson-review-details > summary {
+  cursor:pointer;
+  color:#193052;
+  font:700 clamp(1.25rem,3vw,1.75rem)/1.35 system-ui,sans-serif;
+}
+.bt-teacher-lesson .lesson-review-details > summary h3 {
+  display:inline;
+  font:inherit;
+  text-transform:uppercase;
+}
+.bt-teacher-lesson .lesson-review-details > section {margin-top:1rem}
+
