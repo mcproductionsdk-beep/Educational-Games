@@ -33,10 +33,12 @@ export function teacherLesson(root,record,openResults=false){
   const row=rows[Number(select.value)];if(!row)return;
   const s=row.scores,lang=lesson.settings?.instruction||'en';
   review.replaceChildren();
-  const groups=s.review?.slice(-(s.sections?.length||0))||[];
+  const testSections=Number.isInteger(s.totalTest)?s.sections?.length||1:0;
+  const testGroups=testSections?s.review?.slice(-testSections)||[]:[];
   const titles={en:['Practice results','Fill the blanks','Test'],es:['Resultados de práctica','Completa los espacios','Prueba'],de:['Übungsergebnisse','Lückentext','Test'],fr:['Résultats','Texte à trous','Test'],it:['Risultati','Completa gli spazi','Test'],da:['Resultater','Udfyld hullerne','Test'],nb:['Resultater','Fyll inn','Test'],sv:['Resultat','Fyll i luckorna','Test']};
   const [results,gap,test]=titles[lang]||titles.en;
-  appendScores(review,s,{results,gap,test,sectionName:(_,i)=>groups[i]?.title||'Section '+(i+1)});
+  const scoreBox=node('section');scoreBox.className='lesson-score-box';review.append(scoreBox);
+  appendScores(scoreBox,s,{results,gap,test,sectionName:(_,i)=>testGroups[i]?.title||'Section '+(i+1)});
   if(s.writtenFeedback?.length&&Number.isInteger(s.correctTest)&&Number.isInteger(s.totalTest)){
    const writtenMarks=s.writtenFeedback.map(item=>s.manualMarks?.[item.number]);
    const marked=writtenMarks.filter(mark=>mark===0||mark===1);
@@ -44,9 +46,18 @@ export function teacherLesson(root,record,openResults=false){
    const pending=writtenMarks.length-marked.length;
    const total=node('p','Combined test score · '+(s.correctTest+awarded)+' / '+(s.totalTest+writtenMarks.length)+
     (pending?' · '+pending+' awaiting marking':''));
-   total.className='result-score';review.append(total);
+   total.className='result-score';scoreBox.append(total);
   }
-  if(s.review)appendReview(review,s.review,lang,Number.isInteger(s.totalTest)?s.sections?.length||1:0);
+  if(s.review){
+   const preparation=s.review.slice(0,s.review.length-testSections);
+   for(const [title,groups,numbered] of [['Preparation',preparation,false],['Test Results',testGroups,true]]){
+    if(!groups.length)continue;
+    const details=node('details');details.className='lesson-review-details';
+    const summary=node('summary');summary.append(node('h3',title));details.append(summary);
+    appendReview(details,groups,lang,numbered?groups.length:0);
+    review.append(details);
+   }
+  }
   else{
    review.append(node('p','This earlier attempt was saved before full answer reviews were available.'));
    for(const item of s.writtenFeedback||[])review.append(node('p',item.prompt),node('p',item.answer),node('p',item.model));
