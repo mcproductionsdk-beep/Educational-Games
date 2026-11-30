@@ -8,13 +8,18 @@ const copy={
   fr:['Réponse','Bonne réponse','Exemple de réponse','Correct','Incorrect'],
   it:['Risposta','Risposta corretta','Risposta modello','Corretta','Errata']
 };
-export function appendReview(parent,groups,lang){
+export function appendReview(parent,groups,lang,testSections=0){
   const [response,key,model,yes,no]=copy[lang]||copy.en;
-  for(const group of groups){
+  let nextQuestion=1;
+  for(const [index,group] of groups.entries()){
     const section=document.createElement('section');
     const heading=document.createElement('h3');
     heading.textContent=group.title;
     const list=document.createElement('ol');
+    if(index>=groups.length-testSections){
+      list.start=nextQuestion;
+      nextQuestion+=group.items.length;
+    }
     for(const item of group.items){
       const li=document.createElement('li'),prompt=document.createElement('strong');
       prompt.textContent=item.prompt;
