@@ -1,5 +1,5 @@
 import {createLibraryClient} from './library-client.mjs';
-const editor='https://feature-lesson-staging-20261.bt-lessons-staging.pages.dev';
+import {lessonOrigin as editor} from './lesson-origin.mjs';
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 export async function saveApprovedLesson(params,client){
  const key=params.get('key'),title=params.get('title'),snapshot=params.get('snapshot');
@@ -30,4 +30,4 @@ async function run(){
  }
  location.replace(editor+'/#'+reply.toString());
 }
-if(typeof document!=='undefined'&&location.pathname==='/platform/staging/save-lesson.html')void run();
+if(typeof document!=='undefined'&&['/platform/staging/save-lesson','/platform/staging/save-lesson.html'].includes(location.pathname))void run();

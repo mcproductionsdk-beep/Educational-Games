@@ -82,6 +82,40 @@ try{
  const studentLink=page.getByRole('link',{name:'Test',exact:true});
  assert.equal(await studentLink.getAttribute('href'),studio+'/student/?activity=test'+snapshot);
  assert.deepEqual(errors,[]);
+ const savePage=await browser.newPage();
+ const nonce='086302b9-a3ff-4560-9833-67c23b99ddfc';
+ let saves=0;
+ await savePage.route('**/*',async route=>{
+  const request=route.request(),url=new URL(request.url());
+  if(url.origin===studio&&url.pathname==='/')return route.fulfill({contentType:'text/html',body:'Editor return'});
+  if(url.origin!==origin)return route.abort();
+  if(url.pathname==='/platform/staging/save-lesson'){
+   return route.fulfill({contentType:'text/html',body:'<p>Saving your lesson…</p><script type="module" src="./save-lesson.mjs"></script>'});
+  }
+  if(url.pathname==='/platform/staging/lesson-origin.mjs'){
+   const response=await gateway.fetch(new Request(url),{LESSON_SHELL_ORIGIN:origin,LESSON_STUDIO_ORIGIN:studio});
+   return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
+  }
+  if(['/platform/staging/save-lesson.mjs','/platform/staging/library-client.mjs'].includes(url.pathname)){
+   return route.fulfill({contentType:'text/javascript',body:await readFile(new URL('../staging/'+url.pathname.split('/').pop(),import.meta.url),'utf8')});
+  }
+  if(url.pathname==='/library/context')return route.fulfill({json:{csrf:'x'.repeat(43)}});
+  if(url.pathname==='/library/sets'&&request.method()==='POST'){
+   saves++;
+   assert.equal(request.headers()['idempotency-key'],nonce);
+   assert.equal(request.postDataJSON().payload.snapshot,snapshot);
+   return route.fulfill({json:{set_id:set,share_id:set,revision:1}});
+  }
+  return route.abort();
+ });
+ const saveParams=new URLSearchParams({nonce,key:nonce,title:fixture.title,snapshot});
+ await savePage.goto(origin+'/platform/staging/save-lesson#'+saveParams,{referer:studio+'/'});
+ await savePage.waitForURL(url=>url.origin===studio&&url.hash.startsWith('#lessonSave='));
+ const saved=new URLSearchParams(new URL(savePage.url()).hash.slice(1));
+ assert.equal(saved.get('set'),set);
+ assert.equal(saved.get('lessonSave'),nonce);
+ assert.equal(saves,1);
+ await savePage.close();
  console.log('Teacher results browser regression passed');
 }finally{
  await browser.close();
