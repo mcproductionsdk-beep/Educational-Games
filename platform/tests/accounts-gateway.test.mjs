@@ -90,3 +90,26 @@ test('attempt start forwards only public POST without credentials',async()=>{
  for(const req of [new Request(site+path),new Request(site+path+'?extra=1',{method:'POST'}),new Request(site+path+'/extra',{method:'POST'})])assert.equal((await gateway.fetch(req,env)).status,404);
  assert.equal(calls,1);
 });
+
+test('isolated shell authoring uses only the configured origins and its service bindings',async()=>{
+ const shell='https://shell.rehearsal.invalid',studio='https://lessons.rehearsal.invalid';
+ const seen=[];
+ const env={LESSON_SHELL_ORIGIN:shell,LESSON_STUDIO_ORIGIN:studio,
+  ACCOUNTS_SERVICE:{fetch(request){
+   seen.push(request.url);
+   return Response.json(request.url.endsWith('/me')?{account_id:'fictional-teacher'}:{plan:'ai_premium'});
+  }},
+  LESSON_AUTHOR:{fetch(request){
+   seen.push(request.url);
+   assert.equal(request.headers.get('Origin'),studio);
+   assert.equal(request.headers.get('X-Lesson-Account'),'fictional-teacher');
+   return new Response(null,{status:202});
+  }}};
+ const draft=origin=>new Request(origin+'/lesson-author/draft',{method:'POST',
+  headers:{Origin:origin,'Sec-Fetch-Site':'same-origin'},body:'{}'});
+ assert.equal((await gateway.fetch(draft(site),env)).status,404);
+ assert.equal((await gateway.fetch(draft(shell),{...env,LESSON_STUDIO_ORIGIN:undefined})).status,503);
+ assert.deepEqual(seen,[]);
+ assert.equal((await gateway.fetch(draft(shell),env)).status,202);
+ assert.deepEqual(seen,[shell+'/me',shell+'/library/context',studio+'/api/author/draft']);
+});

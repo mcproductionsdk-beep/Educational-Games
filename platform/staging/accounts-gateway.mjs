@@ -1,9 +1,15 @@
 // Same-origin staging transport. No tokens in browser storage, CORS or public proxy.
-const origin='https://feature-accounts-ui.bt-vocabulary-platform-staging.pages.dev';
+const stagingOrigin='https://feature-accounts-ui.bt-vocabulary-platform-staging.pages.dev';
+const stagingLesson='https://feature-lesson-staging-20261.bt-lessons-staging.pages.dev';
+const validOrigin=value=>typeof value==='string'&&URL.parse(value)?.origin===value&&value.startsWith('https://');
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 export default {
  async fetch(request,env){
   const url=new URL(request.url);
+  const isolated=env.LESSON_SHELL_ORIGIN!==undefined||env.LESSON_STUDIO_ORIGIN!==undefined;
+  const origin=isolated?env.LESSON_SHELL_ORIGIN:stagingOrigin;
+  const studio=isolated?env.LESSON_STUDIO_ORIGIN:stagingLesson;
+  if(isolated&&(!validOrigin(origin)||!validOrigin(studio)))return new Response('Shell unavailable',{status:503,headers});
   if(url.pathname.startsWith('/lesson-author/')){
    const action=url.pathname.slice('/lesson-author/'.length);
    const poll=/^jobs\/[a-f0-9]{64}$/.test(action);
@@ -16,7 +22,6 @@ export default {
     if(!me.ok||!context.ok)throw Error();
     const {account_id}=await me.json(),{plan}=await context.json();
     if(plan!=='premium'&&plan!=='ai_premium')return Response.json({error:'premiumRequired'},{status:403,headers});
-    const studio='https://feature-lesson-staging-20261.bt-lessons-staging.pages.dev';
     return await env.LESSON_AUTHOR.fetch(new Request(studio+'/api/author/'+action,{method:request.method,headers:{Origin:studio,'Content-Type':'application/json','X-Lesson-Account':account_id},...(poll?{}:{body:request.body,duplex:'half'})}));
    }catch{return Response.json({error:'aiUnavailable'},{status:503,headers});}
   }
