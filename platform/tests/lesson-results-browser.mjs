@@ -54,12 +54,14 @@ try{
  });
  await page.goto(origin);
  const mark=page.getByLabel('Question 3 · Explain');
+ await page.getByText('Combined test score · 1 / 3 · 1 awaiting marking',{exact:true}).waitFor();
  await mark.selectOption('1');
  await page.getByRole('status').filter({hasText:'Mark saved.'}).waitFor();
  assert.equal(first.scores.manualMarks[3],1);
  await page.reload();
  await mark.waitFor();
  assert.equal(await mark.inputValue(),'1');
+ await page.getByText('Combined test score · 2 / 3',{exact:true}).waitFor();
  const chooser=page.getByLabel('Choose a student');
  await chooser.selectOption('1');
  assert.equal(await mark.count(),0);
