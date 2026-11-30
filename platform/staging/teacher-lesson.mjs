@@ -1,3 +1,4 @@
+import {lessonOrigin} from './lesson-origin.mjs';
 import {createLibraryClient} from './library-client.mjs';
 import {appendReview,appendScores} from './answer-review.mjs';
 const node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
@@ -14,7 +15,7 @@ export function teacherLesson(root,record,openResults=false){
  const nav=node('div');nav.className='bt-lesson-activities';
  for(const [name,activity] of [['Vocabulary','vocab'],['Listen','listen'],['Fill the blanks','gap'],['Test','test']]){
   if(activity==='listen'&&lesson.assessmentMode==='reading')continue;
-  const url=new URL('https://feature-lesson-staging-20261.bt-lessons-staging.pages.dev/student/');
+  const url=new URL('/student/',lessonOrigin);
   url.hash=snapshot;url.searchParams.set('activity',activity);
   const link=node('a',name);link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';nav.append(link);
  }

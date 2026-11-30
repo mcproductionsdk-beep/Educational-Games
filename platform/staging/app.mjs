@@ -1,3 +1,4 @@
+import {lessonOrigin} from './lesson-origin.mjs';
 import {saveApprovedLesson} from './save-lesson.mjs';
 import {teacherLesson} from './teacher-lesson.mjs';
 import {mountAccounts} from './accounts.mjs';
@@ -83,7 +84,6 @@ function renderPairPreview(container,rows,locales){
 
 const wordTab=document.getElementById('word-tab'),sentenceTab=document.getElementById('sentence-tab');
 const lessonTab=document.getElementById('lesson-tab');
-const lessonOrigin='https://feature-lesson-staging-20261.bt-lessons-staging.pages.dev';
 const familyTabs=document.getElementById('family-tabs');
 const accountDraftKey='bt-staging-signin-draft-v1';
 const draftFields=['prompt-language','target-language','category','set-title','pairs','sentence-language','sentence-topic','sentence-title','sentence-pairs','sentence-column-order'];
@@ -265,7 +265,7 @@ window.addEventListener('message',async event=>{
 });
 function openLesson(snapshot,share){
  if(typeof snapshot!=='string'||!/^#v2\.[A-Za-z0-9_-]{1,22000}$/.test(snapshot))throw Error('This lesson link is invalid.');
- const url=new URL('https://feature-lesson-staging-20261.bt-lessons-staging.pages.dev/student/');
+ const url=new URL('/student/',lessonOrigin);
  url.hash=snapshot;url.searchParams.set('share',share);
  location.replace(url.href);
 }

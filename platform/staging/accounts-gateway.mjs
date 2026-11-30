@@ -1,6 +1,6 @@
 // Same-origin staging transport. No tokens in browser storage, CORS or public proxy.
 const stagingOrigin='https://feature-accounts-ui.bt-vocabulary-platform-staging.pages.dev';
-const stagingLesson='https://feature-lesson-staging-20261.bt-lessons-staging.pages.dev';
+import {lessonOrigin as stagingLesson} from './lesson-origin.mjs';
 const validOrigin=value=>typeof value==='string'&&URL.parse(value)?.origin===value&&value.startsWith('https://');
 const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 export default {
@@ -10,6 +10,12 @@ export default {
   const origin=isolated?env.LESSON_SHELL_ORIGIN:stagingOrigin;
   const studio=isolated?env.LESSON_STUDIO_ORIGIN:stagingLesson;
   if(isolated&&(!validOrigin(origin)||!validOrigin(studio)))return new Response('Shell unavailable',{status:503,headers});
+  if(/^(?:\/platform\/staging)?\/lesson-origin\.mjs$/.test(url.pathname)){
+   if(url.origin!==origin||url.search||request.method!=='GET')return new Response(null,{status:404,headers});
+   return new Response('export const lessonOrigin='+JSON.stringify(studio)+';\n',{
+    headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}
+   });
+  }
   if(url.pathname.startsWith('/lesson-author/')){
    const action=url.pathname.slice('/lesson-author/'.length);
    const poll=/^jobs\/[a-f0-9]{64}$/.test(action);

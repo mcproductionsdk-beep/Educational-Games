@@ -113,3 +113,17 @@ test('isolated shell authoring uses only the configured origins and its service 
  assert.equal((await gateway.fetch(draft(shell),env)).status,202);
  assert.deepEqual(seen,[shell+'/me',shell+'/library/context',studio+'/api/author/draft']);
 });
+
+test('browser lesson routing exports the same configured origin without contacting a service',async()=>{
+ const shell='https://shell.rehearsal.invalid',studio='https://lessons.rehearsal.invalid';
+ const env={LESSON_SHELL_ORIGIN:shell,LESSON_STUDIO_ORIGIN:studio};
+ for(const path of ['/lesson-origin.mjs','/platform/staging/lesson-origin.mjs']){
+  const res=await gateway.fetch(new Request(shell+path),env);
+  assert.equal(res.status,200);
+  assert.equal(res.headers.get('Content-Type'),'text/javascript; charset=utf-8');
+  assert.equal(await res.text(),'export const lessonOrigin='+JSON.stringify(studio)+';\n');
+ }
+ assert.equal((await gateway.fetch(new Request(site+'/lesson-origin.mjs'),env)).status,404);
+ const legacy=await gateway.fetch(new Request(site+'/lesson-origin.mjs'),{});
+ assert.match(await legacy.text(),/bt-lessons-staging\.pages\.dev/);
+});

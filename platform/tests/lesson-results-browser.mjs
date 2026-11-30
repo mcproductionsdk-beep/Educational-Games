@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import gateway from '../staging/accounts-gateway.mjs';
 import {chromium} from 'playwright';
 
 const origin='https://lesson-results.invalid';
+const studio='https://lessons.rehearsal.invalid';
 const set='668f7475-8c19-45ed-b273-8b3a820c1e05';
 const resultPath='/library/sets/'+set+'/results';
 const snapshot='#v2.'+Buffer.from(JSON.stringify({text:'Fictional lesson text',settings:{instruction:'en'}})).toString('base64url');
@@ -23,8 +25,12 @@ try{
   const json=(body)=>route.fulfill({json:body});
   if(url.pathname==='/')return route.fulfill({contentType:'text/html',body:`<!doctype html><main></main><script type="module">
    import {teacherLesson} from '/teacher-lesson.mjs';
-   teacherLesson(document.querySelector('main'),${JSON.stringify(fixture)},true);
+   teacherLesson(document.querySelector('main'),${JSON.stringify(fixture)},${!url.searchParams.has('activities')});
    </script>`});
+  if(url.pathname==='/lesson-origin.mjs'){
+   const response=await gateway.fetch(new Request(url),{LESSON_SHELL_ORIGIN:origin,LESSON_STUDIO_ORIGIN:studio});
+   return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:await response.text()});
+  }
   if(['/teacher-lesson.mjs','/library-client.mjs','/answer-review.mjs'].includes(url.pathname)){
    const body=await readFile(new URL('../staging'+url.pathname,import.meta.url),'utf8');
    return route.fulfill({contentType:'text/javascript',body});
@@ -72,6 +78,9 @@ try{
  await page.getByRole('button',{name:'Delete all results'}).click();
  await page.getByText('No student results yet.',{exact:false}).waitFor();
  assert.equal(results.length,0);
+ await page.goto(origin+'/?activities');
+ const studentLink=page.getByRole('link',{name:'Test',exact:true});
+ assert.equal(await studentLink.getAttribute('href'),studio+'/student/?activity=test'+snapshot);
  assert.deepEqual(errors,[]);
  console.log('Teacher results browser regression passed');
 }finally{
