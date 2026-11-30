@@ -29,7 +29,7 @@ export function teacherLesson(root,record,openResults=false){
  const select=node('select'),review=node('article'),rows=[];
  review.className='lesson-attempt-review';
  const chooser=node('label','Choose a student');chooser.append(select);
- select.onchange=()=>{
+ const renderResult=(testOpen=false)=>{
   const row=rows[Number(select.value)];if(!row)return;
   const s=row.scores,lang=lesson.settings?.instruction||'en';
   review.replaceChildren();
@@ -48,19 +48,19 @@ export function teacherLesson(root,record,openResults=false){
     (pending?' · '+pending+' awaiting marking':''));
    total.className='result-score';scoreBox.append(total);
   }
-  if(s.review){
-   const preparation=s.review.slice(0,s.review.length-testSections);
-   for(const [title,groups,numbered] of [['Preparation',preparation,false],['Test Results',testGroups,true]]){
-    if(!groups.length)continue;
-    const details=node('details');details.className='lesson-review-details';
+  const preparation=s.review?.slice(0,s.review.length-testSections)||[];
+  const testDetails=node('details');
+  testDetails.open=testOpen;
+  for(const [details,title,groups,numbered] of [[node('details'),'Preparation',preparation,false],[testDetails,'Test Results',testGroups,true]]){
+    if(!groups.length&&!(numbered&&s.writtenFeedback?.length))continue;
+    details.className='lesson-review-details';
     const summary=node('summary');summary.append(node('h3',title));details.append(summary);
     appendReview(details,groups,lang,numbered?groups.length:0);
     review.append(details);
-   }
   }
-  else{
+  if(!s.review){
    review.append(node('p','This earlier attempt was saved before full answer reviews were available.'));
-   for(const item of s.writtenFeedback||[])review.append(node('p',item.prompt),node('p',item.answer),node('p',item.model));
+   for(const item of s.writtenFeedback||[])testDetails.append(node('p',item.prompt),node('p',item.answer),node('p',item.model));
   }
   if(s.writtenFeedback?.length){
    const marks=node('fieldset');marks.append(node('legend','Written responses · teacher marks'));
@@ -77,14 +77,15 @@ export function teacherLesson(root,record,openResults=false){
      const mark=control.value===''?null:Number(control.value);
      const ok=await mutate(()=>client.markResult(record.set_id,row.attempt_id,item.number,mark),'Mark saved.');
      if(ok){s.manualMarks??={};if(mark===null)delete s.manualMarks[item.number];else s.manualMarks[item.number]=mark;}
-     if(select.value===String(rows.indexOf(row)))select.onchange();
+     if(select.value===String(rows.indexOf(row)))renderResult(testDetails.open);
     };
     label.append(control);marks.append(label);
    }
-   review.append(marks);
+   testDetails.append(marks);
   }
   const remove=node('button','Delete this result');remove.type='button';remove.onclick=()=>removeResult(row);review.append(remove);
  };
+ select.onchange=()=>renderResult();
  async function mutate(action,message){
   if(mutating)return false;
   mutating=true;const version=generation;
