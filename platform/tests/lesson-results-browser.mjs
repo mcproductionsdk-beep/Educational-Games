@@ -71,7 +71,8 @@ try{
  await page.getByText('Listen first',{exact:true}).waitFor();
  await testResults.locator('summary').click();
  assert.deepEqual(await testResults.locator('ol').evaluateAll(lists=>lists.map(list=>list.start)),[1,2]);
- await page.getByText('Combined test score · 1 / 3 · 1 awaiting marking',{exact:true}).waitFor();
+ await page.locator('.review-incorrect').filter({hasText:'Written responses · Unmarked'}).waitFor();
+ await page.getByText('Combined test score · Pending',{exact:true}).waitFor();
  await mark.selectOption('1');
  await page.getByRole('status').filter({hasText:'Mark saved.'}).waitFor();
  assert.equal(first.scores.manualMarks[3],1);
@@ -80,6 +81,7 @@ try{
  await testResults.locator('summary').click();
  await mark.waitFor();
  assert.equal(await mark.inputValue(),'1');
+ await page.getByText('Written responses · 1 / 1',{exact:true}).waitFor();
  await page.getByText('Combined test score · 2 / 3',{exact:true}).waitFor();
  const chooser=page.getByLabel('Choose a student');
  await chooser.selectOption('1');

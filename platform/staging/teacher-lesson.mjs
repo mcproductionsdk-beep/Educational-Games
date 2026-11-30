@@ -35,19 +35,10 @@ export function teacherLesson(root,record,openResults=false){
   review.replaceChildren();
   const testSections=Number.isInteger(s.totalTest)?s.sections?.length||1:0;
   const testGroups=testSections?s.review?.slice(-testSections)||[]:[];
-  const titles={en:['Practice results','Fill the blanks','Test'],es:['Resultados de práctica','Completa los espacios','Prueba'],de:['Übungsergebnisse','Lückentext','Test'],fr:['Résultats','Texte à trous','Test'],it:['Risultati','Completa gli spazi','Test'],da:['Resultater','Udfyld hullerne','Test'],nb:['Resultater','Fyll inn','Test'],sv:['Resultat','Fyll i luckorna','Test']};
-  const [results,gap,test]=titles[lang]||titles.en;
+  const titles={en:['Practice results','Fill the blanks'],es:['Resultados de práctica','Completa los espacios'],de:['Übungsergebnisse','Lückentext'],fr:['Résultats','Texte à trous'],it:['Risultati','Completa gli spazi'],da:['Resultater','Udfyld hullerne'],nb:['Resultater','Fyll inn'],sv:['Resultat','Fyll i luckorna']};
+  const [results,gap]=titles[lang]||titles.en;
   const scoreBox=node('section');scoreBox.className='lesson-score-box';review.append(scoreBox);
-  appendScores(scoreBox,s,{results,gap,test,sectionName:(_,i)=>testGroups[i]?.title||'Section '+(i+1)});
-  if(s.writtenFeedback?.length&&Number.isInteger(s.correctTest)&&Number.isInteger(s.totalTest)){
-   const writtenMarks=s.writtenFeedback.map(item=>s.manualMarks?.[item.number]);
-   const marked=writtenMarks.filter(mark=>mark===0||mark===1);
-   const awarded=marked.reduce((sum,mark)=>sum+mark,0);
-   const pending=writtenMarks.length-marked.length;
-   const total=node('p','Combined test score · '+(s.correctTest+awarded)+' / '+(s.totalTest+writtenMarks.length)+
-    (pending?' · '+pending+' awaiting marking':''));
-   total.className='result-score';scoreBox.append(total);
-  }
+  appendScores(scoreBox,s,{lang,results,gap,sectionName:(_,i)=>testGroups[i]?.title||'Section '+(i+1)});
   const preparation=s.review?.slice(0,s.review.length-testSections)||[];
   const testDetails=node('details');
   testDetails.open=testOpen;
