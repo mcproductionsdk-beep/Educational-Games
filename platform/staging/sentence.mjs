@@ -176,7 +176,7 @@ export function saveSentenceDraft(storage, set, folder, columnOrder) {
   storage.setItem(SENTENCE_DRAFT_KEY, JSON.stringify(saved));
 }
 
-export function createSentenceWorkspace({ node, button, voice, notice, renderPairPreview, launch }) {
+export function createSentenceWorkspace({ node, button, voice, notice, renderPairPreview, appendStudentPreview, launch }) {
   let draft = { title: '', language: 'es-ES', text: '', topic: '', columnOrder: 'english-first' };
   let catalog;
   const textFor = (pairs, order = 'english-first') => pairs.map(pair => (order === 'target-first' ? [...pair].reverse() : pair).join('\t')).join('\n');
@@ -206,6 +206,7 @@ export function createSentenceWorkspace({ node, button, voice, notice, renderPai
         box.className = 'student-panel';
         box.append(node('h2', set.title), node('p', 'English → ' + languages[set.language][0] + ' · ' + set.pairs.length + ' sentences'),
           node('h3', 'CHOOSE YOUR GAME'), gameButton(() => set));
+        appendStudentPreview(box, set.pairs, ['en-US', set.language], 'SENTENCE');
         workspace.append(box);
       } catch (error) { if (current()) notice.textContent = error.message; }
       return;
