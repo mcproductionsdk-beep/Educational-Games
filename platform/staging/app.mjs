@@ -68,10 +68,20 @@ function renderPairPreview(container,rows,locales){
  container.replaceChildren(table);
 }
 
+function appendStudentPreview(parent, pairs, locales, familyName) {
+ const preview=node('section');
+ preview.className='preview';
+ const rows=node('div');
+ preview.append(node('strong',familyName+' PREVIEW'),
+  node('p','Press ▶ beside a word or sentence to hear it in its language.'),rows);
+ renderPairPreview(rows,pairs.map((pair,index)=>({number:index+1,pair})),locales);
+ parent.append(preview);
+}
+
 const wordTab=document.getElementById('word-tab'),sentenceTab=document.getElementById('sentence-tab');
 const familyTabs=document.getElementById('family-tabs');
 let family='word';
-const sentenceWorkspace=createSentenceWorkspace({node,button,voice,notice,renderPairPreview,launch:(set,gameId='cat')=>{
+const sentenceWorkspace=createSentenceWorkspace({node,button,voice,notice,renderPairPreview,appendStudentPreview,launch:(set,gameId='cat')=>{
  showWorkspace();
  document.body.classList.add('playing');
  window.scrollTo(0,0);
@@ -106,7 +116,8 @@ async function render(){
    const phrase={'en-US':'Choose your game','da-DK':'Vælg dit spil','nb-NO':'Velg spillet ditt','sv-SE':'Välj ditt spel','es-ES':'Elige un juego','de-DE':'Spiel auswählen','it-IT':'Scegli un gioco','fr-FR':'Choisissez un jeu'};
    const names=new Intl.DisplayNames([lang],{type:'language'});
    if(lessonLink){box.lang=lang;box.querySelector('p').textContent=names.of(lang)+' → '+names.of(set.language)+' · '+set.pairs.length;}
-   box.append(node('h3',phrase[lang]));gameGrid(box,gameId=>launch(set,id,gameId));workspace.append(box);
+   box.append(node('h3',phrase[lang]));gameGrid(box,gameId=>launch(set,id,gameId));
+   appendStudentPreview(box,set.pairs,[set.promptLanguage,set.language],'WORD');workspace.append(box);
   }catch{if(epoch===renderEpoch)notice.textContent='Shared staging vocabulary could not be loaded. Check the link and try again.';}
   return;
  }
