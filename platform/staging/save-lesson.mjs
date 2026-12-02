@@ -10,9 +10,9 @@ export async function saveApprovedLesson(params,client){
  if(!uuid.test(set)||!Number.isSafeInteger(revision)||revision<1)throw Error();
  const current=await client.get(set);
  if(current.family!=='lesson'||current.deleted_at!==null)throw Error();
- if(current.payload.snapshot===snapshot&&current.title===title)return current;
+ if(current.share_id&&current.payload.snapshot===snapshot&&current.title===title)return current;
  if(current.revision!==revision)throw Object.assign(Error(),{code:'REVISION_CONFLICT'});
- return client.save(payload,current.folder_id,current);
+ return client.save(payload,current.folder_id,current,undefined,true);
 }
 async function run(){
  const params=new URLSearchParams(location.hash.slice(1));

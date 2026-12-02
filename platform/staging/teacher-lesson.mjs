@@ -21,7 +21,21 @@ export function teacherLesson(root,record,openResults=false){
  }
  const passage=node('p',lesson.text);passage.className='bt-lesson-text';
  body.append(nav,passage);root.replaceChildren(box);
- let generation=0,mutating=false;
+ let generation=0,mutating=false,activeCohort=record.lesson_cohort||1,cohort=activeCohort;
+ const cohortSelect=node('select'),cohortChooser=node('label','Cohort');
+ cohortChooser.append(cohortSelect);
+ cohortSelect.onchange=()=>{cohort=Number(cohortSelect.value);void results(0,++generation);};
+ const start=node('button','Start new cohort');start.type='button';start.hidden=!record.share_id;
+ start.onclick=async()=>{
+  if(mutating||!confirm('Start a new cohort? Students can start again using the same link. Earlier results will stay in their cohort.'))return;
+  const version=++generation;
+  const ok=await mutate(async()=>{
+   const value=await client.startCohort(record,activeCohort);
+   activeCohort=cohort=value.cohort;
+  },'New cohort ready. Students can use the same link.');
+  if(ok&&version===generation){panel.hidden=false;body.hidden=true;button.textContent='Back to lesson';button.setAttribute('aria-expanded','true');await results(0,version);}
+ };
+ header.append(start);
  const client=createLibraryClient();
  const status=node('p');status.setAttribute('role','status');
  const bulk=node('button','Delete all results');bulk.type='button';
@@ -80,7 +94,7 @@ export function teacherLesson(root,record,openResults=false){
  async function mutate(action,message){
   if(mutating)return false;
   mutating=true;const version=generation;
-  select.disabled=bulk.disabled=true;
+  start.disabled=cohortSelect.disabled=select.disabled=bulk.disabled=true;
   review.querySelectorAll('select,button').forEach(element=>element.disabled=true);
   try{
    await action();
@@ -90,24 +104,35 @@ export function teacherLesson(root,record,openResults=false){
    if(version===generation)status.textContent='The change could not be saved. Refresh the results and try again.';
    return false;
   }finally{
-   mutating=false;select.disabled=bulk.disabled=false;
+   mutating=false;start.disabled=cohortSelect.disabled=select.disabled=bulk.disabled=false;
    review.querySelectorAll('select,button').forEach(element=>element.disabled=false);
   }
  }
  async function removeResult(row){
-  if(mutating||!confirm(row?'Delete this student result?':'Delete every student result for this lesson?'))return;
+  if(mutating||!confirm(row?'Delete this student result?':'Delete every student result in this cohort?'))return;
   const version=++generation;
-  const ok=await mutate(()=>client.deleteResults(record.set_id,row?.attempt_id),row?'Result deleted.':'Results deleted.');
+  const ok=await mutate(()=>client.deleteResults(record.set_id,row?.attempt_id,cohort),row?'Result deleted.':'Results deleted.');
   if(ok&&version===generation)await results(0,version);
  }
  async function results(offset,version){
   const more=panel.querySelector('[data-more-results]');if(more)more.disabled=true;
   try{
-   const res=await fetch('/library/sets/'+record.set_id+'/results?offset='+offset,{credentials:'same-origin',cache:'no-store',redirect:'error'});
+   const res=await fetch('/library/sets/'+record.set_id+'/results?offset='+offset+'&cohort='+cohort,{credentials:'same-origin',cache:'no-store',redirect:'error'});
    if(!res.ok)throw Error();
    const data=await res.json();
    if(version!==generation)return;
-   if(!offset){rows.length=0;select.replaceChildren();review.replaceChildren();panel.replaceChildren(node('h3','Student results'),status);}
+   if(!offset){
+    activeCohort=data.active_cohort||1;
+    rows.length=0;select.replaceChildren();review.replaceChildren();panel.replaceChildren(node('h3','Student results'),status);
+    if(activeCohort>1){
+     const first=1;
+     cohortSelect.replaceChildren(...Array.from({length:activeCohort-first+1},(_,i)=>{
+      const number=activeCohort-i;
+      return new Option('Cohort '+number+(number===activeCohort?' (active)':''),String(number));
+     }));
+     cohortSelect.value=String(cohort);panel.append(cohortChooser);
+    }
+   }
    more?.remove();
    if(!data.results.length&&!offset){panel.append(node('p','No student results yet. Completed tests from the shared Full lesson link will appear here.'));return;}
    for(const row of data.results){
