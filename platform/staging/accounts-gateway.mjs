@@ -31,7 +31,7 @@ export default {
   if(url.pathname.startsWith('/lesson-author/')){
    const action=url.pathname.slice('/lesson-author/'.length);
    const poll=/^jobs\/[a-f0-9]{64}$/.test(action);
-   const upload=action==='upload-audio',uploaded=/^uploaded-audio\/[a-f0-9]{64}$/.test(action);
+   const upload=action==='upload-audio'||action==='upload-image',uploaded=/^uploaded-(?:audio|image)\/[a-f0-9]{64}$/.test(action);
    const read=poll||uploaded;
    if(url.origin!==origin||url.search||!(read||upload||['draft','record','image','exam','questions','voice-sample'].includes(action)))return new Response(null,{status:404,headers});
    if(request.method!==(read?'GET':'POST')||request.headers.get('Sec-Fetch-Site')!=='same-origin'||!read&&request.headers.get('Origin')!==origin)return new Response(null,{status:403,headers});

@@ -222,10 +222,13 @@ window.addEventListener('message',async event=>{
   if(!port)return;
   try{
    const poll=typeof action==='string'&&/^jobs\/[a-f0-9]{64}$/.test(action);
-   const uploaded=typeof action==='string'&&/^uploaded-audio\/[a-f0-9]{64}$/.test(action);
-   const upload=action==='upload-audio',read=poll||uploaded;
+   const uploaded=typeof action==='string'&&/^uploaded-(?:audio|image)\/[a-f0-9]{64}$/.test(action);
+   const upload=action==='upload-audio'||action==='upload-image',read=poll||uploaded;
    if(upload){
-    if(!(data.body instanceof Blob)||data.body.size>5*1024*1024||!['audio/mpeg','audio/wav'].includes(data.body.type))throw Error();
+    if(!(data.body instanceof Blob))throw Error();
+    if(action==='upload-image'){
+     if(data.body.type!=='application/x-lesson-picture'||data.body.size>900*1024+32001)throw Error();
+    }else if(data.body.size>5*1024*1024||!['audio/mpeg','audio/wav'].includes(data.body.type))throw Error();
    }else if(!read&&(!['draft','record','image','exam','questions','voice-sample'].includes(action)||typeof data.body!=='string'||data.body.length>32000))throw Error();
    const request=()=>fetch('/lesson-author/'+action,{method:read?'GET':'POST',credentials:'same-origin',redirect:'error',cache:'no-store',...(read?{}:{headers:{'Content-Type':upload?data.body.type:'application/json'},body:data.body})});
    let response;
