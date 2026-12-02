@@ -70,11 +70,11 @@ export function createLibraryWindow({host=document.body,client=createLibraryClie
    element.draggable=true;element.addEventListener('dragstart',e=>{if(busy||location==='trash'){e.preventDefault();return;}dragged={item,kind};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',kind==='folder'?item.folder_id:item.set_id);element.classList.add('is-dragging');});
    element.addEventListener('dragend',()=>{dragged=null;element.classList.remove('is-dragging');for(const t of d.querySelectorAll('.is-drop-target'))t.classList.remove('is-drop-target');});
   }
-  async function openSelected(){
+  async function openSelected(edit=false){
    if(!selected)return;const {item,kind}=selected;
    if(kind==='folder'){expanded.add(item.folder_id);await navigate(item.folder_id);return;}
-   if(onOpenInTab){onOpenInTab(item);return;}
-   await run(async()=>{const record=await client.get(item.set_id);if(current!==epoch)return;if(await onOpen(record)!==false)close();});
+   if(onOpenInTab){onOpenInTab(item,{edit});return;}
+   await run(async()=>{const record=await client.get(item.set_id);if(current!==epoch)return;if(await onOpen(record,{edit})!==false)close();});
   }
   function editPanel(mode){
    if(busy)return;if(mode!=='create'&&!selected)return;
@@ -91,14 +91,37 @@ export function createLibraryWindow({host=document.body,client=createLibraryClie
    const submit=node('button',mode==='create'?'Create folder':'Rename');submit.type='submit';form.append(submit,button('Cancel',endPanel));
    form.addEventListener('submit',e=>{e.preventDefault();if(!form.reportValidity())return;void run(async()=>{if(mode==='create'){await client.createFolder(name.value,parent());if(parent())expanded.add(parent());}else if(mode==='rename-set'){const fresh=await client.get(entry.item.set_id);if(fresh.deleted_at!==null)throw Error('Restore this set before renaming it.');await client.save({...fresh.payload,title:name.value.trim()},fresh.folder_id,fresh);onChanged(fresh.set_id);}else await client.renameFolder(entry.item,name.value);endPanel();selected=null;await load();status.textContent=mode==='create'?'Folder created.':mode==='rename-set'?'Set renamed.':'Folder renamed.';});});name.focus();
   }
+  const duplicateKeys=new Map();
+  function duplicateLesson(item){
+   void run(async()=>{
+    status.textContent='Duplicating lesson…';
+    if(!duplicateKeys.has(item.set_id))duplicateKeys.set(item.set_id,crypto.randomUUID());
+    const copy=await client.duplicate(item,duplicateKeys.get(item.set_id));
+    duplicateKeys.delete(item.set_id);
+    if(current!==epoch)return;
+    await load();
+    status.textContent='Draft added to My Library. Publish the copy to create its student link.';
+    choose(copy,'set');
+   });
+  }
+  function trashLesson(item){
+   if(!confirm('Move “'+item.title+'” to Trash? Its student link will pause until you restore it.'))return;
+   void run(async()=>{await client.remove(item);onChanged(item.set_id);selected=null;await load();status.textContent='Lesson moved to Trash.';});
+  }
   let menu=null;
   function closeMenu(){menu?.remove();menu=null;}
   function setMenu(item,anchor){
    if(busy||location==='trash')return;choose(item,'set');closeMenu();menu=node('div');menu.className='bt-library-context-menu';menu.setAttribute('role','menu');menu.setAttribute('aria-label','Set actions');
    const option=(label,action)=>{const b=button(label,()=>{closeMenu();action();});b.setAttribute('role','menuitem');menu.append(b);return b;};
-   option('Rename',()=>editPanel('rename-set'));option(item.family==='lesson'?'Open lesson':'Edit',()=>void openSelected());
-   const share=option('Copy share link',()=>void run(async()=>{status.textContent='Getting student link…';const fresh=await client.get(item.set_id);if(fresh.deleted_at!==null)throw Error('Restore this set before sharing it.');const result=await onShare(fresh);if(current!==epoch)return;status.textContent=result.copied?'Student link copied.':'Student link created. Copy the link below.';const link=node('a',result.url);link.href=result.url;link.target='_blank';link.rel='noopener noreferrer';status.append(node('br'),link);}));share.disabled=!onShare;
-   d.append(menu);const width=doc.documentElement.clientWidth,height=doc.documentElement.clientHeight;menu.style.left=Math.max(8,Math.min(anchor.x,width-220))+'px';menu.style.top=Math.max(8,Math.min(anchor.y,height-180))+'px';menu.querySelector('button')?.focus();
+   if(item.family!=='lesson')option('Rename',()=>editPanel('rename-set'));
+   option(item.family==='lesson'?'Open lesson':'Edit',()=>void openSelected());
+   if(item.family==='lesson'){
+    option('Edit lesson',()=>void openSelected(true));
+    option('Duplicate',()=>duplicateLesson(item));
+    option('Move to Trash',()=>trashLesson(item));
+   }
+   const share=option('Copy share link',()=>void run(async()=>{status.textContent='Getting student link…';const fresh=await client.get(item.set_id);if(fresh.family==='lesson'&&!fresh.share_id)throw Error('Publish the draft in Lesson Lab to create its student link.');if(fresh.deleted_at!==null)throw Error('Restore this set before sharing it.');const result=await onShare(fresh);if(current!==epoch)return;status.textContent=result.copied?'Student link copied.':'Student link created. Copy the link below.';const link=node('a',result.url);link.href=result.url;link.target='_blank';link.rel='noopener noreferrer';status.append(node('br'),link);}));share.disabled=!onShare;
+   d.append(menu);const width=doc.documentElement.clientWidth,height=doc.documentElement.clientHeight;menu.style.left=Math.max(8,Math.min(anchor.x,width-220))+'px';menu.style.top=Math.max(8,Math.min(anchor.y,height-menu.offsetHeight-8))+'px';menu.querySelector('button')?.focus();
   }
   d.addEventListener('click',e=>{if(menu&&!menu.contains(e.target))closeMenu();});d.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu){e.preventDefault();e.stopPropagation();closeMenu();}});d.addEventListener('cancel',e=>{if(menu){e.preventDefault();closeMenu();}});
   function drawActions(){
@@ -106,9 +129,12 @@ export function createLibraryWindow({host=document.body,client=createLibraryClie
    const {item,kind}=selected;item.nameOrTitle=kind==='folder'?item.name:item.title;
    actions.append(node('strong',item.nameOrTitle));
    if(location==='trash'){actions.append(button('Restore',()=>void run(async()=>{await client.restore(item);onChanged(item.set_id);selected=null;await load();status.textContent='Set restored.';})));return;}
-   actions.append(button(kind==='folder'?'Open folder':item.family==='lesson'?'Open lesson':'Open in editor',()=>void openSelected()),button('Move to…',()=>editPanel('move')));
+   actions.append(button(kind==='folder'?'Open folder':item.family==='lesson'?'Open lesson':'Open in editor',()=>void openSelected()));
+   if(kind==='set'&&item.family==='lesson')actions.append(button('Edit lesson',()=>void openSelected(true)));
+   actions.append(button('Move to…',()=>editPanel('move')));
    if(kind==='folder')actions.append(button('Rename',()=>editPanel('rename')));
    else actions.append(button('Set actions',e=>{e.stopPropagation();const rect=e.currentTarget.getBoundingClientRect();setMenu(item,{x:rect.left,y:rect.bottom});}));
+   if(kind==='set'&&item.family==='lesson')return;
    actions.append(button(kind==='folder'?'Delete folder':'Delete set',()=>{
     const message=kind==='folder'?'Delete “'+item.name+'”? Its sets will move to Unfiled. Its subfolders will move up one level.':'Move “'+item.title+'” to Trash?';
     if(!confirm(message))return;void run(async()=>{if(kind==='folder'){await client.deleteFolder(item);onChanged();if(location===item.folder_id)location=item.parent_folder_id||'root';}else{await client.remove(item);onChanged(item.set_id);}selected=null;endPanel();await load();status.textContent=kind==='folder'?'Folder deleted. Its sets are in Unfiled; its subfolders moved up one level.':'Set moved to Trash.';});

@@ -2,6 +2,12 @@ name: Lesson attempt gateway regression
 on:
   push:
     branches: [feature/lesson-attempt-gateway]
+  pull_request:
+    branches: [feature/accounts-ui]
+    paths:
+      - 'platform/staging/**'
+      - 'platform/tests/**'
+      - '.github/workflows/lesson-attempt-gateway.yml'
 permissions:
   contents: read
 jobs:

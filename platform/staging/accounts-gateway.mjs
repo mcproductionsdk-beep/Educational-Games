@@ -16,19 +16,33 @@ export default {
     headers:{...headers,'Content-Type':'text/javascript; charset=utf-8'}
    });
   }
+  if(url.pathname.startsWith('/lesson-audio/')){
+   const match=url.pathname.match(/^\/lesson-audio\/([a-f0-9-]{36})\/([a-f0-9]{64})$/);
+   if(url.origin!==origin||url.search||!match||!['GET','HEAD'].includes(request.method))return new Response(null,{status:404,headers});
+   try{
+    const allowed=await env.ACCOUNTS_SERVICE.fetch('https://lesson-audio.internal/'+match[1]+'/'+match[2]);
+    if(!allowed.ok)return new Response(null,{status:allowed.status===404?404:503,headers});
+    const {account_id}=await allowed.json();
+    return await env.LESSON_AUTHOR.fetch(new Request(studio+'/api/author/uploaded-audio/'+match[2],{
+     method:request.method,headers:{'X-Lesson-Account':account_id,...(request.headers.has('Range')?{Range:request.headers.get('Range')}:{})}
+    }));
+   }catch{return new Response(null,{status:503,headers});}
+  }
   if(url.pathname.startsWith('/lesson-author/')){
    const action=url.pathname.slice('/lesson-author/'.length);
    const poll=/^jobs\/[a-f0-9]{64}$/.test(action);
-   if(url.origin!==origin||url.search||!(poll||['draft','record','image','exam','questions','voice-sample'].includes(action)))return new Response(null,{status:404,headers});
-   if(request.method!==(poll?'GET':'POST')||request.headers.get('Sec-Fetch-Site')!=='same-origin'||!poll&&request.headers.get('Origin')!==origin)return new Response(null,{status:403,headers});
+   const upload=action==='upload-audio'||action==='upload-image',uploaded=/^uploaded-(?:audio|image)\/[a-f0-9]{64}$/.test(action);
+   const read=poll||uploaded;
+   if(url.origin!==origin||url.search||!(read||upload||['draft','record','image','exam','questions','voice-sample'].includes(action)))return new Response(null,{status:404,headers});
+   if(request.method!==(read?'GET':'POST')||request.headers.get('Sec-Fetch-Site')!=='same-origin'||!read&&request.headers.get('Origin')!==origin)return new Response(null,{status:403,headers});
    try{
-    const read=path=>env.ACCOUNTS_SERVICE.fetch(new Request(origin+path,{headers:{Cookie:request.headers.get('Cookie')||'','Sec-Fetch-Site':'same-origin',Accept:'application/json'}}));
-    const [me,context]=await Promise.all([read('/me'),read('/library/context')]);
+    const readAccount=path=>env.ACCOUNTS_SERVICE.fetch(new Request(origin+path,{headers:{Cookie:request.headers.get('Cookie')||'','Sec-Fetch-Site':'same-origin',Accept:'application/json'}}));
+    const [me,context]=await Promise.all([readAccount('/me'),readAccount('/library/context')]);
     if(me.status===401||context.status===401)return Response.json({error:'signinRequired'},{status:401,headers});
     if(!me.ok||!context.ok)throw Error();
     const {account_id}=await me.json(),{plan}=await context.json();
-    if(plan!=='premium'&&plan!=='ai_premium')return Response.json({error:'premiumRequired'},{status:403,headers});
-    return await env.LESSON_AUTHOR.fetch(new Request(studio+'/api/author/'+action,{method:request.method,headers:{Origin:studio,'Content-Type':'application/json','X-Lesson-Account':account_id},...(poll?{}:{body:request.body,duplex:'half'})}));
+    if(!upload&&!uploaded&&plan!=='premium'&&plan!=='ai_premium')return Response.json({error:'premiumRequired'},{status:403,headers});
+    return await env.LESSON_AUTHOR.fetch(new Request(studio+'/api/author/'+action,{method:request.method,headers:{Origin:studio,'Content-Type':upload?(request.headers.get('Content-Type')||''):'application/json','X-Lesson-Account':account_id},...(read?{}:{body:request.body,duplex:'half'})}));
    }catch{return Response.json({error:'aiUnavailable'},{status:503,headers});}
   }
   if(url.pathname.startsWith('/billing/')){
@@ -79,7 +93,7 @@ export default {
     'Set-Cookie':'be_registration=; Path=/auth/register; Max-Age=0; HttpOnly; Secure; SameSite=Strict'}});
   }
   if(library){
-   if(!/^\/library\/(?:context|folders|sets)(?:\/[a-f0-9-]{36}(?:\/(?:restore|share|results))?)?$/.test(url.pathname))return new Response('Not found',{status:404,headers});
+   if(!/^\/library\/(?:context|folders|sets)(?:\/[a-f0-9-]{36}(?:\/(?:restore|share|results|cohort|duplicate))?)?$/.test(url.pathname))return new Response('Not found',{status:404,headers});
    if(!['GET','POST','PATCH','DELETE'].includes(request.method))return new Response('Method not allowed',{status:405,headers});
    if(request.headers.get('Sec-Fetch-Site')!=='same-origin'||request.method!=='GET'&&request.headers.get('Origin')!==origin)return new Response('Forbidden',{status:403,headers});
   }

@@ -127,3 +127,45 @@ test('browser lesson routing exports the same configured origin without contacti
  const legacy=await gateway.fetch(new Request(site+'/lesson-origin.mjs'),{});
  assert.match(await legacy.text(),/bt-lessons-staging\.pages\.dev/);
 });
+
+test('uploaded lesson audio requires an authenticated upload and a published Library reference for playback',async()=>{
+ const account='668f7475-8c19-45ed-b273-8b3a820c1e05';
+ const share='04236ca1-1b26-49fc-bc58-8dc6c7f76223',id='e'.repeat(64);
+ const audioRoute='/lesson-audio/'+share+'/'+id;
+ let published=false,forwards=0;
+ const env={ACCOUNTS_SERVICE:{
+  async fetch(input){
+   const url=new URL(typeof input==='string'?input:input.url);
+   if(url.origin==='https://lesson-audio.internal'){
+    assert.equal(url.pathname,'/'+share+'/'+id);
+    return published?Response.json({account_id:account}):new Response(null,{status:404});
+   }
+   if(!input.headers.get('Cookie'))return Response.json({}, {status:401});
+   return Response.json(url.pathname==='/me'?{account_id:account}:{plan:'free'});
+  }
+ },LESSON_AUTHOR:{async fetch(req){
+  forwards++;
+  assert.equal(req.headers.get('X-Lesson-Account'),account);
+  assert.equal(req.headers.get('Cookie'),null);
+  if(req.method==='POST'){
+   assert.equal(req.headers.get('Content-Type'),'audio/wav');
+   assert.equal(await req.text(),'fixture bytes');
+   return Response.json({recording:id});
+  }
+  assert.equal(req.headers.get('Range'),'bytes=0-1');
+  return new Response('fi',{status:206,headers:{'Content-Type':'audio/wav','Content-Range':'bytes 0-1/13'}});
+ }}};
+ const upload=cookie=>new Request(site+'/lesson-author/upload-audio',{method:'POST',
+  headers:{Origin:site,'Sec-Fetch-Site':'same-origin','Content-Type':'audio/wav',...(cookie?{Cookie:cookie}:{})},body:'fixture bytes'});
+ assert.equal((await gateway.fetch(upload(),env)).status,401);
+ assert.equal(forwards,0);
+ assert.equal((await gateway.fetch(upload('be_session=fixture'),env)).status,200);
+ const read=()=>gateway.fetch(new Request(site+audioRoute,{headers:{Range:'bytes=0-1'}}),env);
+ assert.equal((await read()).status,404);
+ assert.equal(forwards,1);
+ published=true;
+ const playback=await read();
+ assert.equal(playback.status,206);
+ assert.equal(await playback.text(),'fi');
+ assert.equal(forwards,2);
+});

@@ -103,15 +103,16 @@ function preserveAccountDraft(){
 }
 const libraryClient=createLibraryClient();
 let openedPrivateId=null;
-const privateLink=/^#(?:private-set|lesson-results)=([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/;
+const privateLink=/^#(?:private-set|lesson-preview|lesson-results)=([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/;
 function loadPrivateRecord(record){
  if(record.deleted_at!==null)throw Error('Restore this set from Trash before opening it.');
  if(record.family==='sentence'){sentenceWorkspace.loadPrivate(record.payload);family='sentence';}
  else{const p=record.payload;draft=p;wordEditorDraft={...p,text:p.pairs.map(pair=>pair.join('\t')).join('\n'),category:p.metadata.category};family='word';}
  privateRecords[record.family]=record;
 }
-const library=createLibraryWindow({client:libraryClient,onSignIn:()=>{preserveAccountDraft();void openAccountWindow('signin');},onSaved:record=>{privateRecords[record.family]=record;},onOpenInTab:item=>{
- const url=new URL('/',location.origin);url.hash='private-set='+item.set_id;window.open(url.href,'_blank','noopener,noreferrer');
+const library=createLibraryWindow({client:libraryClient,onSignIn:()=>{preserveAccountDraft();void openAccountWindow('signin');},onSaved:record=>{privateRecords[record.family]=record;},onOpenInTab:(item,{edit=false}={})=>{
+ const url=new URL('/',location.origin);
+ url.hash=(item.family==='lesson'&&!edit?'lesson-preview=':'private-set=')+item.set_id;window.open(url.href,'_blank','noopener,noreferrer');
 },onShare:async record=>{
  const url=await ensureStableLink(record);try{await navigator.clipboard.writeText(url);return {url,copied:true};}catch{return {url,copied:false};}
 }});
@@ -222,8 +223,15 @@ window.addEventListener('message',async event=>{
   if(!port)return;
   try{
    const poll=typeof action==='string'&&/^jobs\/[a-f0-9]{64}$/.test(action);
-   if(!(poll||['draft','record','image','exam','questions','voice-sample'].includes(action))||!poll&&(typeof data.body!=='string'||data.body.length>32000))throw Error();
-   const request=()=>fetch('/lesson-author/'+action,{method:poll?'GET':'POST',credentials:'same-origin',redirect:'error',cache:'no-store',...(poll?{}:{headers:{'Content-Type':'application/json'},body:data.body})});
+   const uploaded=typeof action==='string'&&/^uploaded-(?:audio|image)\/[a-f0-9]{64}$/.test(action);
+   const upload=action==='upload-audio'||action==='upload-image',read=poll||uploaded;
+   if(upload){
+    if(!(data.body instanceof Blob))throw Error();
+    if(action==='upload-image'){
+     if(data.body.type!=='application/x-lesson-picture'||data.body.size>900*1024+32001)throw Error();
+    }else if(data.body.size>5*1024*1024||!['audio/mpeg','audio/wav'].includes(data.body.type))throw Error();
+   }else if(!read&&(!['draft','record','image','exam','questions','voice-sample'].includes(action)||typeof data.body!=='string'||data.body.length>32000))throw Error();
+   const request=()=>fetch('/lesson-author/'+action,{method:read?'GET':'POST',credentials:'same-origin',redirect:'error',cache:'no-store',...(read?{}:{headers:{'Content-Type':upload?data.body.type:'application/json'},body:data.body})});
    let response;
    if(lessonOwner&&labAccount?.signed&&lessonOwner!==labAccount.accountId){
     response=Response.json({error:'signinRequired'},{status:401});
@@ -232,7 +240,9 @@ window.addEventListener('message',async event=>{
     port.postMessage({waitingForSignIn:true});
     if(await resumeLessonSession()&&frame.isConnected)response=await request();
    }
-   port.postMessage({status:response.status,body:await response.text()});
+   const type=response.headers.get('Content-Type')||'application/json';
+   const body=uploaded&&response.ok?await response.blob():await response.text();
+   port.postMessage({status:response.status,body,type});
   }catch{port.postMessage({status:503,body:'{"error":"aiUnavailable"}'});}
   finally{port.close();}
   return;
@@ -263,10 +273,11 @@ window.addEventListener('message',async event=>{
   if(frame.isConnected)frame.contentWindow.postMessage(reply,lessonOrigin);
  }
 });
-function openLesson(snapshot,share){
+function openLesson(snapshot,share,cohort){
  if(typeof snapshot!=='string'||!/^#v2\.[A-Za-z0-9_-]{1,22000}$/.test(snapshot))throw Error('This lesson link is invalid.');
  const url=new URL('/student/',lessonOrigin);
  url.hash=snapshot;url.searchParams.set('share',share);
+ if(cohort>1)url.searchParams.set('cohort',String(cohort));
  location.replace(url.href);
 }
 function mountLessonBuilder(src,title){
@@ -290,20 +301,22 @@ async function render(skipCapture=false){
  if(stableStudent){
   familyTabs.hidden=true;notice.textContent='Loading shared set…';
   try{const raw=await loadLibraryShare(hash.slice('#shared-set='.length));if(epoch!==renderEpoch)return;
-   if(raw.family==='lesson'){openLesson(raw.snapshot,hash.slice('#shared-set='.length));return;}
+   if(raw.family==='lesson'){openLesson(raw.snapshot,hash.slice('#shared-set='.length),raw.cohort);return;}
    if(raw.family==='sentence'){if(raw.promptLanguage!=='en-US')throw Error();await sentenceWorkspace.render(workspace,hash,()=>epoch===renderEpoch,validateSentenceSet(raw));}
    else{const set=validateVocabulary(raw);notice.textContent='';const box=node('section');box.className='student-panel';box.append(node('h2',set.title),node('p',label[set.promptLanguage]+' → '+label[set.language]+' · '+set.pairs.length+' pairs'),node('h3','CHOOSE YOUR GAME'));gameGrid(box,gameId=>launch(set,null,gameId));workspace.append(box);}
   }catch(e){if(epoch===renderEpoch){workspace.replaceChildren();notice.textContent=e.message||'This shared set could not be loaded. Check the link and try again.';}}
   return;
  }
 
- if(hash.startsWith('#private-set=')||hash.startsWith('#lesson-results=')){
+ if(privateLink.test(hash)||/^#(?:private-set|lesson-preview|lesson-results)=/.test(hash)){
   familyTabs.hidden=true;
   const match=hash.match(privateLink);if(!match){notice.textContent='This private set link is invalid.';return;}
   if(openedPrivateId!==match[1]){
    notice.textContent='Opening your private set…';
    try{await accounts.refresh();if(epoch!==renderEpoch)return;const record=await libraryClient.get(match[1]);if(epoch!==renderEpoch)return;if(record.family==='lesson'&&record.deleted_at===null){familyTabs.hidden=true;notice.textContent='';
-     if(hash.startsWith('#lesson-results=')){teacherLesson(workspace,record,true);return;}
+     if(hash.startsWith('#lesson-results=')||hash.startsWith('#lesson-preview=')){
+      teacherLesson(workspace,record,hash.startsWith('#lesson-results='));return;
+     }
      const url=new URL('/embedded',lessonOrigin);
      url.searchParams.set('saved',record.set_id);
      const params=new URLSearchParams({snapshot:record.payload.snapshot,title:record.title,revision:String(record.revision)});
