@@ -103,15 +103,16 @@ function preserveAccountDraft(){
 }
 const libraryClient=createLibraryClient();
 let openedPrivateId=null;
-const privateLink=/^#(?:private-set|lesson-results)=([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/;
+const privateLink=/^#(?:private-set|lesson-preview|lesson-results)=([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/;
 function loadPrivateRecord(record){
  if(record.deleted_at!==null)throw Error('Restore this set from Trash before opening it.');
  if(record.family==='sentence'){sentenceWorkspace.loadPrivate(record.payload);family='sentence';}
  else{const p=record.payload;draft=p;wordEditorDraft={...p,text:p.pairs.map(pair=>pair.join('\t')).join('\n'),category:p.metadata.category};family='word';}
  privateRecords[record.family]=record;
 }
-const library=createLibraryWindow({client:libraryClient,onSignIn:()=>{preserveAccountDraft();void openAccountWindow('signin');},onSaved:record=>{privateRecords[record.family]=record;},onOpenInTab:item=>{
- const url=new URL('/',location.origin);url.hash='private-set='+item.set_id;window.open(url.href,'_blank','noopener,noreferrer');
+const library=createLibraryWindow({client:libraryClient,onSignIn:()=>{preserveAccountDraft();void openAccountWindow('signin');},onSaved:record=>{privateRecords[record.family]=record;},onOpenInTab:(item,{edit=false}={})=>{
+ const url=new URL('/',location.origin);
+ url.hash=(item.family==='lesson'&&!edit?'lesson-preview=':'private-set=')+item.set_id;window.open(url.href,'_blank','noopener,noreferrer');
 },onShare:async record=>{
  const url=await ensureStableLink(record);try{await navigator.clipboard.writeText(url);return {url,copied:true};}catch{return {url,copied:false};}
 }});
@@ -307,13 +308,15 @@ async function render(skipCapture=false){
   return;
  }
 
- if(hash.startsWith('#private-set=')||hash.startsWith('#lesson-results=')){
+ if(privateLink.test(hash)||/^#(?:private-set|lesson-preview|lesson-results)=/.test(hash)){
   familyTabs.hidden=true;
   const match=hash.match(privateLink);if(!match){notice.textContent='This private set link is invalid.';return;}
   if(openedPrivateId!==match[1]){
    notice.textContent='Opening your private set…';
    try{await accounts.refresh();if(epoch!==renderEpoch)return;const record=await libraryClient.get(match[1]);if(epoch!==renderEpoch)return;if(record.family==='lesson'&&record.deleted_at===null){familyTabs.hidden=true;notice.textContent='';
-     if(hash.startsWith('#lesson-results=')){teacherLesson(workspace,record,true);return;}
+     if(hash.startsWith('#lesson-results=')||hash.startsWith('#lesson-preview=')){
+      teacherLesson(workspace,record,hash.startsWith('#lesson-results='));return;
+     }
      const url=new URL('/embedded',lessonOrigin);
      url.searchParams.set('saved',record.set_id);
      const params=new URLSearchParams({snapshot:record.payload.snapshot,title:record.title,revision:String(record.revision)});
