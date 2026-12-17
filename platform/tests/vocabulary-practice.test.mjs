@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {lessonVocabularyId,lessonVocabulary,legacyLessonVocabulary,selectionFor,shuffledVocabulary} from '../staging/vocabulary-practice.mjs';
+import {lessonVocabularyId,lessonVocabulary,legacyLessonVocabulary,selectionFor,shuffledVocabulary,practiceError} from '../staging/vocabulary-practice.mjs';
 const pairs=[['coach','entrenador'],['team','equipo'],['bus','autobús'],['bike','bicicleta'],['players','jugadores'],['respect','respeto']];
 const set={family:'vocabulary',schemaVersion:1,title:'Sport',promptLanguage:'en-US',language:'es-ES',pairs};
 const hash='#lesson-vocab=12345678-1234-4234-8234-123456789abc';
@@ -31,3 +31,5 @@ test('shuffle preserves every pair and leaves preview immutable',()=>{
  const copy=shuffledVocabulary(set,()=>0);assert.notDeepEqual(copy.pairs,pairs);
  assert.deepEqual(copy.pairs.toSorted(),pairs.toSorted());assert.deepEqual(set.pairs,pairs);
 });
+
+test('enforce central minimum and Eater distinct target minimum without changing other games',()=>{const repeated={...set,pairs:[['a','x'],['b','x'],['c','y'],['d','y'],['e','z']]};assert.match(practiceError(repeated,'vocabulary-eater'),/4 distinct/);assert.equal(practiceError(repeated,'vocabulary-snake'),'');assert.match(practiceError({...set,pairs:[]},'vocabulary-match'),/5 words/);});

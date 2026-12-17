@@ -1,4 +1,4 @@
-import {lessonVocabularyId,lessonVocabulary,legacyLessonVocabulary,selectionFor,shuffledVocabulary} from './vocabulary-practice.mjs';
+import {lessonVocabularyId,lessonVocabulary,legacyLessonVocabulary,selectionFor,shuffledVocabulary,practiceError} from './vocabulary-practice.mjs';
 import {lessonOrigin} from './lesson-origin.mjs';
 import {saveApprovedLesson} from './save-lesson.mjs';
 import {teacherLesson} from './teacher-lesson.mjs';
@@ -52,7 +52,7 @@ function configuration(gameId='vocabulary-snake'){
 function showWorkspace(){document.body.classList.remove('playing');game?.destroy();game=null;gameplay.replaceChildren();gameplay.hidden=true;workspace.hidden=false;voice.cancel();notice.textContent='';}
 function launch(set,id,gameId){
  showWorkspace();document.body.classList.add('playing');window.scrollTo(0,0);workspace.hidden=true;gameplay.hidden=false;
- game=mountGameplayShell({root:gameplay,...configuration(gameId),set:shuffledVocabulary(set),shareId:id,context:id?'student':'creator',voice,soundOn,onSoundChange:value=>{soundOn=value;},onRestart:()=>launch(set,id,gameId),
+ game=mountGameplayShell({root:gameplay,...configuration(gameId),set:shuffledVocabulary(set),shareId:id,context:id?'student':'creator',voice,soundOn,onSoundChange:value=>{soundOn=value;},
   navigate:url=>{const next=new URL(url);if(next.origin!==location.origin)throw new Error('Invalid staging return.');if(location.hash===next.hash)void render();else location.assign(next.href);},
   onCreatorReturn:()=>{showWorkspace();void render();}});
  void game.ready.then(result=>{if(!result.ok)notice.textContent='Unable to start the staging game: '+result.error;});
@@ -87,16 +87,17 @@ function studentVocabulary(set,hash,id=null){
  const box=node('section');box.className='student-panel';
  const selection=selectionFor(set,hash,{getItem:key=>sessionStorage.getItem(key),setItem:(key,value)=>sessionStorage.setItem(key,value)});
  box.append(node('h2',set.title),node('p',label[set.promptLanguage]+' → '+label[set.language]),node('h3','CHOOSE YOUR GAME'));
- gameGrid(box,gameId=>{const subset=selection.subset();if(subset.pairs.length>=5)launch(subset,id,gameId);});
+ gameGrid(box,gameId=>{const subset=selection.subset();if(!practiceError(subset,gameId))launch(subset,id,gameId);});
  const preview=node('section');preview.className='preview';preview.append(node('strong','WORD PREVIEW'),node('p','Select the words to practise. Press ▶ to hear a word.'));
  const controls=node('div');controls.className='practice-controls';
  const count=node('span');count.setAttribute('role','status');
  const checkboxes=[];
  function refresh(){
   const selected=selection.selected,n=selected.filter(Boolean).length;
-  count.textContent=n+' of '+set.pairs.length+' selected'+(n<5?' · Select at least 5 to play.':'');
+  const subset=selection.subset(),eaterError=n>=5?practiceError(subset,'vocabulary-eater'):'';
+  count.textContent=n+' of '+set.pairs.length+' selected'+(n<5?' · Select at least 5 to play.':eaterError?' · '+eaterError:'');
   checkboxes.forEach((cb,i)=>{cb.checked=selected[i];});
-  box.querySelectorAll('.game').forEach(b=>{b.disabled=n<5;});
+  box.querySelectorAll('.game').forEach(b=>{const message=practiceError(subset,b.dataset.game);b.disabled=Boolean(message);b.title=message;});
  }
  controls.append(count,button('SELECT ALL',()=>{selection.all(true);refresh();}),button('DESELECT ALL',()=>{selection.all(false);refresh();}));preview.append(controls);
  const rows=node('div');renderPairPreview(rows,set.pairs.map((pair,i)=>({number:i+1,pair})),[set.promptLanguage,set.language]);

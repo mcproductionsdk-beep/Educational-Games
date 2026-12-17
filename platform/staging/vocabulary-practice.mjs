@@ -33,3 +33,9 @@ export function shuffledVocabulary(set,random=Math.random){
  for(let i=pairs.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[pairs[i],pairs[j]]=[pairs[j],pairs[i]];}
  return {...set,pairs};
 }
+
+export function practiceError(set,gameId){
+ if(set.pairs.length<5)return 'Select at least 5 words to play.';
+ if(gameId==='vocabulary-eater'&&new Set(set.pairs.map(p=>p[1].trim().toLowerCase())).size<4)return 'Vocabulary Eater requires at least 4 distinct target words.';
+ return '';
+}

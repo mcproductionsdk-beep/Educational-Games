@@ -5,7 +5,7 @@ import { connectEngine } from './session-client.mjs';
 
 // The application supplies its already selected set or share ID; no second editor/catalog lives here.
 export function mountGameplayShell({root,config,registry,policy,set,shareId,context='student',
-  soundOn=true,onSoundChange=()=>{},fetchImpl,voice: suppliedVoice,navigate=url=>location.assign(url),onCreatorReturn,onRestart}={}) {
+  soundOn=true,onSoundChange=()=>{},fetchImpl,voice: suppliedVoice,navigate=url=>location.assign(url),onCreatorReturn}={}) {
   if(!root)throw new Error('MISSING_SHELL_ROOT');
   const doc=root.ownerDocument,hostWindow=doc.defaultView,events=new AbortController();
   let runtime,snapshot,client,frame,closed=false,initialized=false,busy=false;
@@ -56,7 +56,7 @@ export function mountGameplayShell({root,config,registry,policy,set,shareId,cont
   buttons.pause.addEventListener('pointerdown',()=>{pauseIntent=state.status!=='paused';},{signal:events.signal});
   buttons.pause.addEventListener('click',()=>{const desired=pauseIntent??state.status!=='paused';pauseIntent=null;void action(()=>client.pause(desired));},{signal:events.signal});
   buttons.pause.addEventListener('pointercancel',()=>{pauseIntent=null;},{signal:events.signal});
-  buttons.restart.addEventListener('click',()=>void action(()=>onRestart?onRestart():client.restart()),{signal:events.signal});
+  buttons.restart.addEventListener('click',()=>void action(()=>client.restart()),{signal:events.signal});
   buttons.sound.addEventListener('click',()=>void action(()=>client.setSound(!state.soundOn)),{signal:events.signal});
   buttons.menu.addEventListener('click',()=>{if(initialized)void action(returnToMenu);else{destroy();if(context==='creator')onCreatorReturn?.(snapshot);else if(runtime)navigate(runtime.settings.launcherUrl+'#set='+encodeURIComponent(shareId));}} ,{signal:events.signal});
   update(state);status.textContent='Loading game…';
