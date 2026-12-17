@@ -35,7 +35,7 @@ try{
    const game=engineFor(u.hostname);
    if(game&&route.request().isNavigationRequest()){
     // Engine adapter fixture; actual gameplay is separately tested by shell-browser.
-    const html='<script>const engineId='+JSON.stringify(game)+',buildId='+JSON.stringify(buildIds[game])+',protocol="bt-vocabulary-engine/1";let soundOn=true;const state=()=>({status:"running",soundOn,score:0,lives:3,round:1,done:0});addEventListener("message",e=>{const m=e.data;if(m.engineId!==engineId)return;if(m.type==="INIT"){window.received=m.payload.vocabulary;soundOn=m.payload.soundOn;}parent.postMessage({protocol,engineId,sessionId:m.sessionId,requestId:m.requestId,type:m.type==="INIT"?"INITIALIZED":"ACK",payload:{state:state()}},e.origin)});parent.postMessage({protocol,engineId,type:"READY",payload:{buildId}},'+JSON.stringify(origin)+');</script>';
+    const html='<script>const engineId='+JSON.stringify(game)+',buildId='+JSON.stringify(buildIds[game])+',protocol="bt-vocabulary-engine/1";let soundOn=true;window.restartCount=0;const state=()=>({status:"running",soundOn,score:0,lives:3,round:1,done:0});addEventListener("message",e=>{const m=e.data;if(m.engineId!==engineId)return;if(m.type==="INIT"){window.received=m.payload.vocabulary;soundOn=m.payload.soundOn;}if(m.type==="RESTART")window.restartCount++;parent.postMessage({protocol,engineId,sessionId:m.sessionId,requestId:m.requestId,type:m.type==="INIT"?"INITIALIZED":"ACK",payload:{state:state()}},e.origin)});parent.postMessage({protocol,engineId,type:"READY",payload:{buildId}},'+JSON.stringify(origin)+');</script>';
     return route.fulfill({contentType:'text/html',body:html});
    }
    return route.abort();
@@ -54,6 +54,7 @@ try{
    await page.locator('[data-action="restart"]').click();
    await page.locator('.bt-game-actions button[data-action="restart"]:enabled').waitFor();
    frame=page.frames().find(f=>engineFor(new URL(f.url()).hostname)===game);
+   await frame.waitForFunction(()=>window.restartCount===1);
    assert.deepEqual((await frame.evaluate(()=>received)).pairs.toSorted(),pairs.slice(1).toSorted());
    await page.locator('[data-action="menu"]').click();await page.locator('.practice-controls').waitFor();assert.equal(await checks.first().isChecked(),false);
   }

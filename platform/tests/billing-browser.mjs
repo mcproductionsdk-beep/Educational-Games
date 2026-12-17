@@ -5,6 +5,12 @@ import {chromium} from 'playwright-core';
 const site='https://feature-accounts-ui.bt-vocabulary-platform-staging.pages.dev';
 const html=await readFile(new URL('../staging/billing-test.html',import.meta.url),'utf8');
 const script=await readFile(new URL('../staging/billing-test.mjs',import.meta.url),'utf8');
+async function staticAsset(route,path){
+ if(!/^\/platform\/staging\/[a-zA-Z0-9_./-]+$/.test(path)||path.includes('..'))return false;
+ const mime=path.endsWith('.mjs')?'application/javascript':path.endsWith('.css')?'text/css':path.endsWith('.webp')?'image/webp':path.endsWith('.ttf')?'font/ttf':null;
+ if(!mime)return false;
+ await route.fulfill({contentType:mime,body:await readFile(new URL('../..'+path,import.meta.url))});return true;
+}
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
 try{
  for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
@@ -18,6 +24,8 @@ try{
    assert.equal(url.origin,site);
    if(url.pathname==='/billing/test')return route.fulfill({contentType:'text/html',body:html});
    if(url.pathname==='/billing/test.mjs')return route.fulfill({contentType:'application/javascript',body:script});
+   if(await staticAsset(route,url.pathname))return;
+   if(url.pathname==='/me')return route.fulfill({status:401,contentType:'application/json',body:'{}'});
    if(url.pathname==='/billing/context')return route.fulfill({contentType:'application/json',body:JSON.stringify({...value(),csrf:'c'.repeat(43)})});
    if(url.pathname==='/billing/checkout'){
     creates++;assert.deepEqual(r.postDataJSON(),{offer:'premium-test-hour-v1'});assert.equal(r.headers()['x-billing-csrf'],'c'.repeat(43));
@@ -32,7 +40,7 @@ try{
    throw Error('Unexpected browser request '+url.pathname);
   });
   await page.goto(site+'/billing/test');await page.getByText('Ready for a simulated payment.').waitFor();
-  assert.match(await page.locator('main').innerText(),/No real money is charged/);
+  assert.match(await page.locator('main').innerText(),/No real charge or automatic renewal/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   createFailure=true;await page.locator('#billing-start').click();await page.getByText('Payment verification is unavailable. Try again.').waitFor();
   createFailure=false;await page.locator('#billing-start').click();await page.waitForURL('https://www.mollie.com/checkout/test/fixture');
@@ -46,7 +54,7 @@ try{
  // Unauthenticated and disabled states must never enable checkout.
  for(const error of ['SIGN_IN_REQUIRED','TEST_BILLING_NOT_ENABLED','TEST_ACCOUNT_NOT_ENABLED']){
   const page=await browser.newPage();
-  await page.route('**/*',route=>{const path=new URL(route.request().url()).pathname;return route.fulfill(path==='/billing/test'?{contentType:'text/html',body:html}:path==='/billing/test.mjs'?{contentType:'application/javascript',body:script}:{status:403,contentType:'application/json',body:JSON.stringify({error})});});
+  await page.route('**/*',async route=>{const path=new URL(route.request().url()).pathname;if(await staticAsset(route,path))return;return route.fulfill(path==='/billing/test'?{contentType:'text/html',body:html}:path==='/billing/test.mjs'?{contentType:'application/javascript',body:script}:{status:403,contentType:'application/json',body:JSON.stringify({error})});});
   await page.goto(site+'/billing/test');await page.waitForFunction(()=>!document.querySelector('#billing-status').textContent.includes('Checking'));
   assert.equal(await page.locator('#billing-start').isDisabled(),true);await page.close();
  }

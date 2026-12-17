@@ -33,11 +33,18 @@ jobs:
       - name: Candidate billing browser regression
         if: always()
         run: CHROME_BIN="$(command -v google-chrome || command -v chromium)" node platform/tests/billing-browser.mjs
-      - name: Compare original account browser check at pinned baseline
+      - name: Compare corrected browser harness at pinned baseline
         if: always()
         run: |
           git fetch --depth=1 origin 94433927e6dee6242ba0ed08453cde4058124f93
           git worktree add --detach /tmp/bt-baseline FETCH_HEAD
           ln -s "$PWD/node_modules" /tmp/bt-baseline/node_modules
+          cp platform/tests/{accounts,library,billing}-browser.mjs /tmp/bt-baseline/platform/tests/
           cd /tmp/bt-baseline
-          CHROME_BIN="$(command -v google-chrome || command -v chromium)" node platform/tests/accounts-browser.mjs
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          set +e
+          node platform/tests/accounts-browser.mjs; a=$?
+          node platform/tests/library-browser.mjs; b=$?
+          node platform/tests/billing-browser.mjs; c=$?
+          echo "Baseline exit statuses: account=$a library=$b billing=$c"
+          test "$a$b$c" = "000"
