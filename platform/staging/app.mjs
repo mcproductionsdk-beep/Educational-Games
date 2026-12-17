@@ -1,3 +1,4 @@
+import {lessonVocabularyId,lessonVocabulary,legacyLessonVocabulary,selectionFor,shuffledVocabulary} from './vocabulary-practice.mjs';
 import {lessonOrigin} from './lesson-origin.mjs';
 import {saveApprovedLesson} from './save-lesson.mjs';
 import {teacherLesson} from './teacher-lesson.mjs';
@@ -51,7 +52,7 @@ function configuration(gameId='vocabulary-snake'){
 function showWorkspace(){document.body.classList.remove('playing');game?.destroy();game=null;gameplay.replaceChildren();gameplay.hidden=true;workspace.hidden=false;voice.cancel();notice.textContent='';}
 function launch(set,id,gameId){
  showWorkspace();document.body.classList.add('playing');window.scrollTo(0,0);workspace.hidden=true;gameplay.hidden=false;
- game=mountGameplayShell({root:gameplay,...configuration(gameId),set,shareId:id,context:id?'student':'creator',voice,soundOn,onSoundChange:value=>{soundOn=value;},
+ game=mountGameplayShell({root:gameplay,...configuration(gameId),set:shuffledVocabulary(set),shareId:id,context:id?'student':'creator',voice,soundOn,onSoundChange:value=>{soundOn=value;},onRestart:()=>launch(set,id,gameId),
   navigate:url=>{const next=new URL(url);if(next.origin!==location.origin)throw new Error('Invalid staging return.');if(location.hash===next.hash)void render();else location.assign(next.href);},
   onCreatorReturn:()=>{showWorkspace();void render();}});
  void game.ready.then(result=>{if(!result.ok)notice.textContent='Unable to start the staging game: '+result.error;});
@@ -82,6 +83,31 @@ function renderPairPreview(container,rows,locales){
  container.replaceChildren(table);
 }
 
+function studentVocabulary(set,hash,id=null){
+ const box=node('section');box.className='student-panel';
+ const selection=selectionFor(set,hash,{getItem:key=>sessionStorage.getItem(key),setItem:(key,value)=>sessionStorage.setItem(key,value)});
+ box.append(node('h2',set.title),node('p',label[set.promptLanguage]+' → '+label[set.language]),node('h3','CHOOSE YOUR GAME'));
+ gameGrid(box,gameId=>{const subset=selection.subset();if(subset.pairs.length>=5)launch(subset,id,gameId);});
+ const preview=node('section');preview.className='preview';preview.append(node('strong','WORD PREVIEW'),node('p','Select the words to practise. Press ▶ to hear a word.'));
+ const controls=node('div');controls.className='practice-controls';
+ const count=node('span');count.setAttribute('role','status');
+ const checkboxes=[];
+ function refresh(){
+  const selected=selection.selected,n=selected.filter(Boolean).length;
+  count.textContent=n+' of '+set.pairs.length+' selected'+(n<5?' · Select at least 5 to play.':'');
+  checkboxes.forEach((cb,i)=>{cb.checked=selected[i];});
+  box.querySelectorAll('.game').forEach(b=>{b.disabled=n<5;});
+ }
+ controls.append(count,button('SELECT ALL',()=>{selection.all(true);refresh();}),button('DESELECT ALL',()=>{selection.all(false);refresh();}));preview.append(controls);
+ const rows=node('div');renderPairPreview(rows,set.pairs.map((pair,i)=>({number:i+1,pair})),[set.promptLanguage,set.language]);
+ const table=rows.querySelector('table');
+ const th=node('th','PRACTISE');th.scope='col';table.rows[0].prepend(th);
+ Array.from(table.rows).slice(1).forEach((row,i)=>{
+  const td=node('td'),cb=node('input');cb.type='checkbox';cb.setAttribute('aria-label','Practise '+set.pairs[i][0]+' — '+set.pairs[i][1]);
+  cb.addEventListener('change',()=>{selection.set(i,cb.checked);refresh();});checkboxes.push(cb);td.append(cb);row.prepend(td);
+ });
+ preview.append(rows);box.append(preview);workspace.append(box);refresh();
+}
 const wordTab=document.getElementById('word-tab'),sentenceTab=document.getElementById('sentence-tab');
 const lessonTab=document.getElementById('lesson-tab');
 const familyTabs=document.getElementById('family-tabs');
@@ -297,13 +323,19 @@ async function render(skipCapture=false){
  lessonTab.setAttribute('aria-current','false');
  const epoch=++renderEpoch;showWorkspace();workspace.replaceChildren();
  let hash=location.hash;
- const stableStudent=hash.startsWith('#shared-set=');document.getElementById('account-controls').hidden=stableStudent||/^#(?:set|sentence-set)=/.test(hash);
+ const stableStudent=hash.startsWith('#shared-set='),lessonWords=/^#lesson-(?:vocab|words)=/.test(hash);document.getElementById('account-controls').hidden=stableStudent||lessonWords||/^#(?:set|sentence-set)=/.test(hash);
+ if(lessonWords){
+  familyTabs.hidden=true;notice.textContent='Loading shared vocabulary…';
+  try{const id=lessonVocabularyId(hash);const set=id?lessonVocabulary(await loadLibraryShare(id)):legacyLessonVocabulary(hash);if(epoch!==renderEpoch)return;notice.textContent='';studentVocabulary(set,hash);}
+  catch(e){if(epoch===renderEpoch){workspace.replaceChildren();notice.textContent='This lesson vocabulary is unavailable. Check the link and try again.';}}
+  return;
+ }
  if(stableStudent){
   familyTabs.hidden=true;notice.textContent='Loading shared set…';
   try{const raw=await loadLibraryShare(hash.slice('#shared-set='.length));if(epoch!==renderEpoch)return;
    if(raw.family==='lesson'){openLesson(raw.snapshot,hash.slice('#shared-set='.length),raw.cohort);return;}
    if(raw.family==='sentence'){if(raw.promptLanguage!=='en-US')throw Error();await sentenceWorkspace.render(workspace,hash,()=>epoch===renderEpoch,validateSentenceSet(raw));}
-   else{const set=validateVocabulary(raw);notice.textContent='';const box=node('section');box.className='student-panel';box.append(node('h2',set.title),node('p',label[set.promptLanguage]+' → '+label[set.language]+' · '+set.pairs.length+' pairs'),node('h3','CHOOSE YOUR GAME'));gameGrid(box,gameId=>launch(set,null,gameId));workspace.append(box);}
+   else{const set=validateVocabulary(raw);notice.textContent='';studentVocabulary(set,hash);}
   }catch(e){if(epoch===renderEpoch){workspace.replaceChildren();notice.textContent=e.message||'This shared set could not be loaded. Check the link and try again.';}}
   return;
  }
@@ -344,8 +376,7 @@ async function render(skipCapture=false){
   if(!/^#set=[A-Z0-9]{6}$/.test(hash)){notice.textContent='Invalid staging link. Open the staging homepage to create a test set.';return;}
   const id=hash.slice(5);notice.textContent='Loading shared vocabulary…';
   try{const set=await runtime.loadSet(id);if(epoch!==renderEpoch)return;notice.textContent='';
-   const box=node('section');box.className='student-panel';box.append(node('h2',set.title),node('p',label[set.promptLanguage]+' → '+label[set.language]+' · '+set.pairs.length+' pairs'));
-   box.append(node('h3','CHOOSE YOUR GAME'));gameGrid(box,gameId=>launch(set,id,gameId));workspace.append(box);
+   studentVocabulary(set,hash,id);
   }catch{if(epoch===renderEpoch)notice.textContent='Shared staging vocabulary could not be loaded. Check the link and try again.';}
   return;
  }

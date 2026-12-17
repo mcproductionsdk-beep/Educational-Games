@@ -147,3 +147,5 @@ body > header .stage-label { font-size:10px; margin:0; padding-top:4px; }
 }
 .bt-teacher-lesson .lesson-review-details > section {margin-top:1rem}
 
+
+.practice-controls{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin:12px 0}.practice-controls button{min-height:44px}.student-panel .preview th:first-child{width:5.5rem}.student-panel .preview th:nth-child(2){width:3rem}.student-panel .preview input[type=checkbox]{width:22px;height:22px;accent-color:#166947;cursor:pointer}.student-panel .preview tr:has(input:not(:checked)) .word-cell span{opacity:.62}@media(max-width:650px){.student-panel .preview th:first-child{width:3.6rem;font-size:10px}.student-panel .preview th:nth-child(2){width:2rem}.student-panel .preview .word-cell{gap:2px}.student-panel .preview .speak{min-width:28px}}
