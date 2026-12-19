@@ -158,9 +158,10 @@ export function teacherLesson(root,record,openResults=false){
  };
  if(openResults){
   button.textContent='Open lesson';
-  button.onclick=()=>{location.hash='lesson-preview='+record.set_id;};
+  button.onclick=()=>{location.hash='lesson-open='+record.set_id;};
   button.removeAttribute('aria-expanded');
   generation++;panel.hidden=false;body.hidden=true;
   panel.append(node('p','Loading student results…'));void results(0,generation);
  }
 }
+
