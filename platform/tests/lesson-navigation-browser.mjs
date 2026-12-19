@@ -38,7 +38,7 @@ try {
    }
    if(p.endsWith('/lesson-origin.mjs'))return r.fulfill({contentType:'text/javascript',body:'export const lessonOrigin='+JSON.stringify(studio)+';'});
    if(p.includes(".."))return r.abort();
-   let path=p==='/'?'index.html':p.slice(1);
+   let path=p==='/'?(process.env.SHELL_DIR?'index.html':'platform/staging/index.html'):p.slice(1);
    let body;
    for(const name of [path,p==='/'?'platform/staging/index.html':p==='/catalog.json'?'libraries/vocabulary/v2.json':p==='/sentence-catalog.json'?'sentence-games-release-candidate/grammar-candidate.json':path]){
     try{body=await readFile(resolve(root,name));break;}catch{}
@@ -68,3 +68,4 @@ try {
   assert.deepEqual(errors,[]);await context.close();console.log('PASS '+viewport.width+': published, draft, word editor, all menu options, results, cohort cancel/confirm, stable link, guest restrictions');
  }
 } finally {await browser.close();}
+
