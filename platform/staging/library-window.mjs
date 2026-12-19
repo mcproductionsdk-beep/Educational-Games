@@ -70,11 +70,11 @@ export function createLibraryWindow({host=document.body,client=createLibraryClie
    element.draggable=true;element.addEventListener('dragstart',e=>{if(busy||location==='trash'){e.preventDefault();return;}dragged={item,kind};e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',kind==='folder'?item.folder_id:item.set_id);element.classList.add('is-dragging');});
    element.addEventListener('dragend',()=>{dragged=null;element.classList.remove('is-dragging');for(const t of d.querySelectorAll('.is-drop-target'))t.classList.remove('is-drop-target');});
   }
-  async function openSelected(edit=false){
-   if(!selected)return;const {item,kind}=selected;
+  async function openSelected(edit=false,results=false){
+   if(!selected||busy)return;const {item,kind}=selected;
    if(kind==='folder'){expanded.add(item.folder_id);await navigate(item.folder_id);return;}
-   if(onOpenInTab){onOpenInTab(item,{edit});return;}
-   await run(async()=>{const record=await client.get(item.set_id);if(current!==epoch)return;if(await onOpen(record,{edit})!==false)close();});
+   if(onOpenInTab){onOpenInTab(item,{edit,results});return;}
+   await run(async()=>{const record=await client.get(item.set_id);if(current!==epoch)return;if(await onOpen(record,{edit,results})!==false)close();});
   }
   function editPanel(mode){
    if(busy)return;if(mode!=='create'&&!selected)return;
@@ -104,6 +104,20 @@ export function createLibraryWindow({host=document.body,client=createLibraryClie
     choose(copy,'set');
    });
   }
+  function startLessonGroup(item){
+   if(busy)return;
+   if(!confirm('Start a new class group? The same student link will collect new attempts in a separate group. Earlier results stay in their original group.'))return;
+   void run(async()=>{
+    const fresh=await client.get(item.set_id);
+    if(current!==epoch)return;
+    if(fresh.family!=='lesson'||fresh.deleted_at!==null||!fresh.share_id)throw Error('Publish the draft in Lesson Lab before starting a class group.');
+    const cohort=fresh.lesson_cohort||1;
+    await client.startCohort(fresh,cohort);
+    if(current!==epoch)return;
+    await load();
+    status.textContent='New class group ready. Students can use the same link.';
+   });
+  }
   function trashLesson(item){
    if(!confirm('Move “'+item.title+'” to Trash? Its student link will pause until you restore it.'))return;
    void run(async()=>{await client.remove(item);onChanged(item.set_id);selected=null;await load();status.textContent='Lesson moved to Trash.';});
@@ -117,7 +131,10 @@ export function createLibraryWindow({host=document.body,client=createLibraryClie
    option(item.family==='lesson'?'Open lesson':'Edit',()=>void openSelected());
    if(item.family==='lesson'){
     option('Edit lesson',()=>void openSelected(true));
+    option('See student results',()=>void openSelected(false,true));
+    option('Start new class group',()=>startLessonGroup(item));
     option('Duplicate',()=>duplicateLesson(item));
+    option('Move to…',()=>editPanel('move'));
     option('Move to Trash',()=>trashLesson(item));
    }
    const share=option('Copy share link',()=>void run(async()=>{status.textContent='Getting student link…';const fresh=await client.get(item.set_id);if(fresh.family==='lesson'&&!fresh.share_id)throw Error('Publish the draft in Lesson Lab to create its student link.');if(fresh.deleted_at!==null)throw Error('Restore this set before sharing it.');const result=await onShare(fresh);if(current!==epoch)return;status.textContent=result.copied?'Student link copied.':'Student link created. Copy the link below.';const link=node('a',result.url);link.href=result.url;link.target='_blank';link.rel='noopener noreferrer';status.append(node('br'),link);}));share.disabled=!onShare;
@@ -224,4 +241,5 @@ export function createLibraryWindow({host=document.body,client=createLibraryClie
  }
  return {browse,save,close,reset(){client.reset();close();}};
 }
+
 
