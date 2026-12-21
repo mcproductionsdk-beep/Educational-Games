@@ -147,3 +147,20 @@ body > header .stage-label { font-size:10px; margin:0; padding-top:4px; }
 }
 .bt-teacher-lesson .lesson-review-details > section {margin-top:1rem}
 
+
+.practice-controls{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:8px;margin:12px 0}.practice-controls button{min-height:44px}.student-panel .preview th:first-child{width:5.5rem}.student-panel .preview th:nth-child(2){width:3rem}.student-panel .preview input[type=checkbox]{width:22px;height:22px;accent-color:#166947;cursor:pointer}.student-panel .preview tr:has(input:not(:checked)) .word-cell span{opacity:.62}@media(max-width:650px){.student-panel .preview th:first-child{width:3.6rem;font-size:10px}.student-panel .preview th:nth-child(2){width:2rem}.student-panel .preview .word-cell{gap:2px}.student-panel .preview .speak{min-width:28px}}
+
+/* Universal logo: Home exits practice; Main Menu retains the current set. */
+body > header:has(.compact-brand-row){position:sticky;top:0;z-index:30}
+.brand-home{display:inline-flex;align-items:center;min-height:44px;background:transparent;border:0;box-shadow:none;padding:0;margin:0;text-decoration:none;cursor:pointer;line-height:0}
+.brand-home:hover{filter:brightness(1.12);background:transparent;box-shadow:none;transform:none}
+.brand-home:focus-visible{outline:3px solid #ffdf80;outline-offset:3px}
+/* The logo is a shell control, never injected into the engine or exam. */
+#game-home{display:none}
+body.playing{display:flex;flex-direction:column;background:#203a67}
+body.playing #game-home{display:inline-flex;align-self:flex-start;flex:none;margin:0 6px;padding:2px 4px;min-height:44px;z-index:5}
+#game-home img{display:block;width:clamp(112px,14vw,168px);height:auto;image-rendering:pixelated}
+body.playing #gameplay{flex:1 1 0;height:auto;min-height:0}
+@media(min-width:850px){
+ body.playing:has(.bt-game-shell) #game-home{position:absolute;top:3px;left:2px}
+}

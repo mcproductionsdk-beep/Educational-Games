@@ -1,3 +1,4 @@
+import {selectionFor} from './vocabulary-practice.mjs';
 
 export function validateWarehouseSet(set){
  const issues=set.pairs.flatMap((pair,i)=>{
@@ -6,6 +7,11 @@ export function validateWarehouseSet(set){
  });
  if(issues.length)throw Error(issues.join(' '));
  return set;
+}
+export function sentencePracticeError(set,gameId){
+ if(set.pairs.length<2)return 'Select at least 2 sentences to play.';
+ if(gameId==='sentence-warehouse'){try{validateWarehouseSet(set)}catch(error){return error.message;}}
+ return '';
 }
 const API = 'https://boringteacher-sentences-api-staging.mcproductionsdk.workers.dev';
 const idPattern = /^S[A-HJ-NP-Z2-9]{8}$/;
@@ -176,7 +182,7 @@ export function saveSentenceDraft(storage, set, folder, columnOrder) {
   storage.setItem(SENTENCE_DRAFT_KEY, JSON.stringify(saved));
 }
 
-export function createSentenceWorkspace({ node, button, voice, notice, renderPairPreview, launch, saveToAccount=null,shareSaved=null }) {
+export function createSentenceWorkspace({ node, button, voice, notice, renderPairPreview, appendPracticePreview, launch, saveToAccount=null,shareSaved=null }) {
   let draft = { title: '', language: 'es-ES', text: '', topic: '', columnOrder: 'english-first' };
   let catalog;
   const textFor = (pairs, order = 'english-first') => pairs.map(pair => (order === 'target-first' ? [...pair].reverse() : pair).join('\t')).join('\n');
@@ -190,7 +196,7 @@ export function createSentenceWorkspace({ node, button, voice, notice, renderPai
     const grid = node('div');
     grid.className = 'gamegrid';
     for(const [id,label] of [['cat','🐈 SENTENCE CAT'],['eater','◉ SENTENCE EATER'],['warehouse','📦 SENTENCE WAREHOUSE'],['invaders','👾 SENTENCE INVADERS']]){
-      const card=button(label,()=>{try{const selected=set();if(id==='warehouse')validateWarehouseSet(selected);launch(selected,id)}catch(error){notice.textContent=error.message}});
+      const card=button(label,()=>{try{const selected=set();const error=sentencePracticeError(selected,'sentence-'+id);if(error)throw Error(error);launch(selected,id)}catch(error){notice.textContent=error.message}});
       card.className='game';card.dataset.game='sentence-'+id;grid.append(card);
     }
     return grid;
@@ -205,7 +211,10 @@ export function createSentenceWorkspace({ node, button, voice, notice, renderPai
         const box = node('section');
         box.className = 'student-panel';
         box.append(node('h2', set.title), node('p', 'English → ' + languages[set.language][0] + ' · ' + set.pairs.length + ' sentences'),
-          node('h3', 'CHOOSE YOUR GAME'), gameButton(() => set));
+          node('h3', 'CHOOSE YOUR GAME'));
+        const selection=selectionFor(set,hash,{getItem:key=>sessionStorage.getItem(key),setItem:(key,value)=>sessionStorage.setItem(key,value)},'sentence');
+        box.append(gameButton(()=>selection.subset()));
+        appendPracticePreview(box,set,selection,{family:'sentence',locales:['en-US',set.language],minimum:2,gameError:sentencePracticeError});
         workspace.append(box);
       } catch (error) { if (current()) notice.textContent = error.message; }
       return;
@@ -303,11 +312,11 @@ export function createSentenceWorkspace({ node, button, voice, notice, renderPai
       share.disabled = true;
       shareArea.replaceChildren();
       try {
-        const stable=shareSaved?await shareSaved(libraryPayload):null;
-        const id = stable?null:await sentenceRequest(null, selectedSet());
+        if(!shareSaved)throw Error('Sign in to create a student link. Your draft is still here.');
+        const stable=await shareSaved(libraryPayload);
         if (!current()) return;
         const url = new URL('/', location.origin);
-        url.hash = stable?new URL(stable.url).hash:'sentence-set=' + id;
+        url.hash = new URL(stable.url).hash;
         const link = node('a', url.href);
         link.href = url.href;
         link.target = '_blank';

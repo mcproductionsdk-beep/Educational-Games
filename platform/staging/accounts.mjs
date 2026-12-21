@@ -20,7 +20,7 @@ export function mountAccounts({root,fetcher=fetch,host=window,beforeSignIn=()=>{
  const options=doc.createElement('div');options.className='account-options';
  options.append(status,account,plans,signIn,createAccount,logout,retry);
  menu.append(toggle,options);
- tabs.append(home,library,menu);
+ if(!doc.querySelector('.brand-home'))tabs.append(home);tabs.append(library,menu);
  tabs.addEventListener('click',event=>{if(event.target!==toggle)menu.open=false;});
  tabs.addEventListener('keydown',event=>{if(event.key==='Escape'&&menu.open){menu.open=false;toggle.focus();}});
  root.replaceChildren(tabs);

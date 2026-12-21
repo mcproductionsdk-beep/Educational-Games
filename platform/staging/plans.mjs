@@ -2,9 +2,9 @@ import {authenticate} from './page-navigation.mjs';
 import {mountProfile} from './custom-login/profile.mjs';
 
 const plans=[
- {key:'free',name:'Free',monthly:0,yearly:0,features:['20 new saved sets per month','2 new set links per day','Manual set creation']},
- {key:'silver',name:'Silver',monthly:5,yearly:45,features:['50 saved sets in folders','10 new set links per day','AI language lessons']},
- {key:'golden',name:'Golden',monthly:10,yearly:90,features:['Unlimited saved sets','Unlimited new set links','Higher monthly AI lesson allowance']}
+ {key:'free',name:'Free',monthly:0,yearly:0,features:['20 new saved sets per month','2 standalone student links per day','Manual set creation']},
+ {key:'silver',name:'Silver',monthly:5,yearly:45,features:['50 new saved sets per month','10 standalone student links per day','5 AI lessons per month']},
+ {key:'golden',name:'Golden',monthly:10,yearly:90,features:['Unlimited saved sets','Unlimited standalone student links','12 AI lessons per month']}
 ];
 const names={free:'Free',premium:'Silver',ai_premium:'Golden'};
 const $=id=>document.getElementById(id);
@@ -100,7 +100,14 @@ function showAccount(){
   panel.append(create('p','Allowance resets '+reset+' at 00:00 UTC.'));
  }
  panel.append(create('p','Sets in your library: '+context.saved_count));
- panel.append(create('p',context.plan==='free'?'AI lesson generation requires a paid plan.':'Monthly AI lesson credits are being calibrated on staging.'));
+ if(context.plan==='free')panel.append(create('p','AI lesson generation requires a paid plan.'));
+ else if(Number.isInteger(context.ai_lesson_limit)){
+  panel.append(create('p',context.ai_lessons_used+' of '+context.ai_lesson_limit+' AI lessons used this month'));
+  const meter=document.createElement('progress');meter.max=context.ai_lesson_limit;meter.value=Math.min(context.ai_lessons_used,context.ai_lesson_limit);meter.setAttribute('aria-label','Monthly AI lessons used');panel.append(meter);
+  const [year,month]=context.month.split('-').map(Number);
+  const reset=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(Date.UTC(year,month,1));
+  panel.append(create('p','AI lesson allowance resets '+reset+' at 00:00 UTC.'));
+ }else panel.append(create('p','AI lesson allowance is temporarily unavailable.'));
  panel.append(link(context.plan==='ai_premium'?'View plans':'Compare plans','/pricing'));box.append(panel);
 }
 function draw(){

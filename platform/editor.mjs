@@ -10,7 +10,7 @@ function splitVocabularyRow(raw){
  const separators=[];
  // Match URL schemes and clock colons as content. Consume padding around punctuation
  // so a spaced delimiter does not also count as a repeated-space delimiter.
- for(const match of line.matchAll(/[a-z][a-z0-9+.-]*:\/\/[^ ]+|\b\d{1,2}:\d{2}(?::\d{2})?\b| *[;:→] *| +[|–—-] +| {2,}/gi)){
+ for(const match of line.matchAll(/[a-z][a-z0-9+.-]*:\/\/[^ ]+|\b\d{1,2}:\d{2}(?::\d{2})?\b| *(?:[;:→|]|->) *| +[–—-] +| {2,}/gi)){
   if(match[0].includes('://')||/^\d/.test(match[0]))continue;
   separators.push(match);
  }
