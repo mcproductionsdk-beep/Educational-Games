@@ -68,7 +68,9 @@ for(const [device,options] of [['desktop',{viewport:{width:1280,height:800}}],['
   await f.getByRole('button',{name:'RESTART',exact:true}).click();
   await p.waitForTimeout(500);
   assert.equal(await frame.evaluate(()=>state.idx),0);
-  assert.equal(await frame.locator('#prompt').textContent(),firstPrompt);
+  const restartedPairs=await frame.evaluate(()=>state.pairs);
+  assert.deepEqual(canonicalPairs(restartedPairs),canonicalPairs(actualPairs));
+  assert.equal(await frame.locator('#prompt').textContent(),restartedPairs[0][0]);
   assert.equal(await frame.evaluate(()=>state.filled.some(Boolean)),false);
   await f.getByRole('button',{name:'SOUND ON',exact:true}).click();
   await f.getByRole('button',{name:'MAIN MENU',exact:true}).click();
