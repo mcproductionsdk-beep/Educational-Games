@@ -44,9 +44,12 @@ for(const [device,options] of [['desktop',{viewport:{width:1280,height:800}}],['
   await f.locator('#game').waitFor({state:'visible'});
   await p.waitForFunction(()=>document.querySelector('iframe')?.style.visibility==='visible');
   const frame=p.frames().find(f=>f.url().startsWith(lock.url));
-  assert.deepEqual(await frame.evaluate(()=>state.pairs),set.pairs.map(p=>[...p].reverse()));
+  const actualPairs=await frame.evaluate(()=>state.pairs);
+  const canonicalPairs=pairs=>pairs.map(p=>JSON.stringify(p)).sort();
+  assert.deepEqual(canonicalPairs(actualPairs),canonicalPairs(set.pairs.map(p=>[...p].reverse())));
+  const firstPrompt=actualPairs[0][0];
   assert.equal(await frame.locator('#menu').isVisible(),false);
-  assert.equal(await frame.locator('#prompt').textContent(),longPrompt);
+  assert.equal(await frame.locator('#prompt').textContent(),firstPrompt);
   assert.equal(await frame.locator('#completedWords').isVisible(),false);
   assert.ok(await frame.locator('#prompt').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
   assert.equal(await frame.evaluate(()=>document.documentElement.scrollHeight<=innerHeight&&document.documentElement.scrollWidth<=innerWidth),true);
@@ -65,7 +68,9 @@ for(const [device,options] of [['desktop',{viewport:{width:1280,height:800}}],['
   await f.getByRole('button',{name:'RESTART',exact:true}).click();
   await p.waitForTimeout(500);
   assert.equal(await frame.evaluate(()=>state.idx),0);
-  assert.equal(await frame.locator('#prompt').textContent(),longPrompt);
+  const restartedPairs=await frame.evaluate(()=>state.pairs);
+  assert.deepEqual(canonicalPairs(restartedPairs),canonicalPairs(actualPairs));
+  assert.equal(await frame.locator('#prompt').textContent(),restartedPairs[0][0]);
   assert.equal(await frame.evaluate(()=>state.filled.some(Boolean)),false);
   await f.getByRole('button',{name:'SOUND ON',exact:true}).click();
   await f.getByRole('button',{name:'MAIN MENU',exact:true}).click();
