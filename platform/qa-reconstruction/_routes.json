@@ -1,0 +1,1 @@
+{"version": 1, "include": ["/lesson-origin.mjs", "/platform/staging/lesson-origin.mjs", "/lesson-author/*", "/lesson-audio/*", "/billing/*", "/shared-sets/*", "/library", "/library/*", "/profile", "/auth", "/auth/*", "/me"], "exclude": []}

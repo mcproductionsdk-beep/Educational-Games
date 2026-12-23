@@ -1,0 +1,6 @@
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://boringteacher-vocabulary-api-staging.mcproductionsdk.workers.dev https://boringteacher-sentences-api-staging.mcproductionsdk.workers.dev; frame-src https://87e18652.bt-vocabulary-snake-preview.pages.dev https://72dd2d78.bt-vocabulary-racer-preview.pages.dev https://cbd5d3cd.bt-vocabulary-jumper-preview.pages.dev https://f80f705c.bt-vocabulary-invaders-preview.pages.dev https://82dc1cac.bt-vocabulary-frog-preview.pages.dev https://b12ef808.bt-vocabulary-match-preview.pages.dev https://d1203cab.bt-vocabulary-eater-preview.pages.dev https://3fa45459.bt-vocabulary-warehouse-preview.pages.dev https://qa-20261221.bt-lesson-lab-rehearsal-studio.pages.dev https://bt-qa-20261221-engines.pages.dev https://71a43840.bt-sentence-cat-preview.pages.dev https://7650140c.bt-sentence-eater-preview.pages.dev https://fcf40ce6.bt-sentence-warehouse-preview.pages.dev https://cb70304d.bt-sentence-invaders-preview.pages.dev; img-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Referrer-Policy: strict-origin
+  X-Content-Type-Options: nosniff
+  X-Robots-Tag: noindex
+  Cache-Control: no-store
