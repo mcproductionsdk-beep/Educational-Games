@@ -21,6 +21,7 @@ try{for(const viewport of [{width:1280,height:800},{width:390,height:740}]){
  await d.getByRole('button',{name:'Show password',exact:true}).click();await d.getByRole('button',{name:'Sign in',exact:true}).click();
  await d.getByRole('status').filter({hasText:'could not be completed'}).waitFor();assert.equal(await d.getByLabel('Password',{exact:true}).inputValue(),'');assert.equal(await d.getByLabel('Password',{exact:true}).getAttribute('type'),'password');assert.equal(await d.getByRole('button',{name:'Show password',exact:true}).getAttribute('aria-pressed'),'false');
  assert.equal(await d.getByRole('link',{name:'Forgot password?',exact:true}).getAttribute('href'),'/auth/start');
+ assert.equal(await d.getByText('If you don’t receive your password reset email, please check your Spam or Junk folder, especially if you use Outlook, Hotmail or Microsoft 365.',{exact:true}).isVisible(),true);
  await p.keyboard.press('Escape');await d.waitFor({state:'detached'});assert.equal(await p.locator('#draft').inputValue(),'unsaved words');assert.deepEqual(await p.evaluate(()=>Object.keys(localStorage)),[]);await p.close();
  }assert.equal(submissions,2);console.log('Combined login browser checks passed at desktop/mobile: both fields, bounds, failure, cleared password, recovery, Escape, intact draft.');
 }finally{await browser.close();server.close();}
