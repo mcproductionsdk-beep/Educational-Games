@@ -14,13 +14,14 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
 try{
  const page=await browser.newPage();await page.goto('http://127.0.0.1:'+server.address().port);
+ const openAccount=async()=>{if(!await page.locator('#account details').evaluate(e=>e.open))await page.locator('#account summary').click();};await openAccount();
  await page.getByRole('status').filter({hasText:'Guest'}).waitFor();assert.equal(await page.getByRole('link',{name:'Sign in'}).getAttribute('href'),'/auth/start');
  assert.equal(await page.getByRole('button',{name:'Create account',exact:true}).isVisible(),true);state='signed';await page.evaluate(()=>accounts.refresh());assert.equal(await page.getByRole('button',{name:'Create account',exact:true}).isVisible(),false);assert.match(await page.getByRole('status').textContent(),/Alejandro/);
  assert.equal(await page.getByRole('button',{name:'Log out',exact:true}).isVisible(),true);
  state='unavailable';await page.evaluate(()=>accounts.refresh());assert.equal(await page.getByRole('link',{name:'Sign in'}).isVisible(),false);assert.match(await page.getByRole('status').textContent(),/unavailable/);
- state='signed';await page.getByRole('button',{name:'Retry'}).click();await page.getByRole('button',{name:'Log out',exact:true}).waitFor();
- logoutFailure=true;await page.getByRole('button',{name:'Log out',exact:true}).click();await page.getByRole('status').filter({hasText:'could not be confirmed'}).waitFor();
- logoutFailure=false;await page.getByRole('button',{name:'Retry'}).click();await page.getByRole('button',{name:'Log out',exact:true}).waitFor();await page.getByRole('button',{name:'Log out',exact:true}).click();await page.getByRole('status').filter({hasText:'Guest'}).waitFor();
+ state='signed';await page.getByRole('button',{name:'Retry'}).click();await openAccount();await page.getByRole('button',{name:'Log out',exact:true}).waitFor();
+ logoutFailure=true;await page.getByRole('button',{name:'Log out',exact:true}).click();await openAccount();await page.getByRole('status').filter({hasText:'could not be confirmed'}).waitFor();
+ logoutFailure=false;await page.getByRole('button',{name:'Retry'}).click();await openAccount();await page.getByRole('button',{name:'Log out',exact:true}).waitFor();await page.getByRole('button',{name:'Log out',exact:true}).click();await openAccount();await page.getByRole('status').filter({hasText:'Guest'}).waitFor();
  assert.equal(await page.locator('#draft').inputValue(),'unsaved words');assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage)),[]);
  console.log('Account browser checks passed: guest, account display, unavailable, failed logout, confirmed logout, draft intact.');
 }finally{await browser.close();server.close();}

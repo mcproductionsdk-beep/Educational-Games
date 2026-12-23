@@ -10,7 +10,7 @@ const server=createServer(async(req,res)=>{
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/chromium',headless:true,args:['--no-sandbox']});
 try{for(const viewport of [{width:1280,height:800},{width:390,height:740}]){
- const p=await browser.newPage({viewport});await p.goto('http://127.0.0.1:'+server.address().port);await p.getByRole('link',{name:'Sign in',exact:true}).click();
+ const p=await browser.newPage({viewport});await p.goto('http://127.0.0.1:'+server.address().port);await p.locator('#account summary').click();await p.getByRole('link',{name:'Sign in',exact:true}).click();
  const d=p.getByRole('dialog');await d.getByRole('button',{name:'Sign in',exact:true}).waitFor();await p.waitForFunction(()=>!document.querySelector('.bt-login-submit').disabled);
  assert.equal(await d.getByLabel('Email or username').isVisible(),true);assert.equal(await d.getByLabel('Password',{exact:true}).isVisible(),true);
  const bounds=await d.boundingBox();assert.ok(bounds.x>=0&&bounds.x+bounds.width<=viewport.width);assert.ok(bounds.height<=viewport.height);

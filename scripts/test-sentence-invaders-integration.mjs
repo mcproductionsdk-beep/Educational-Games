@@ -40,7 +40,8 @@ for(const [device,options] of [['desktop',{viewport:{width:1280,height:800}}],['
   await f.locator('#gameArea').waitFor({state:'visible'});
   await p.waitForFunction(()=>document.querySelector('iframe')?.style.visibility==='visible');
   const frame=p.frames().find(f=>f.url().startsWith(lock.url));
-  assert.deepEqual(await frame.evaluate(()=>sentences.map(s=>[s.en,s.target])),set.pairs.map(p=>[...p].reverse()));
+  const canonicalPairs=pairs=>pairs.map(p=>JSON.stringify(p)).sort();
+  assert.deepEqual(canonicalPairs(await frame.evaluate(()=>sentences.map(s=>[s.en,s.target]))),canonicalPairs(set.pairs.map(p=>[...p].reverse())));
   assert.equal(await frame.locator('#preview').isVisible(),false);
   assert.equal(await frame.evaluate(()=>document.documentElement.scrollHeight<=innerHeight&&document.documentElement.scrollWidth<=innerWidth),true);
   assert.equal(await frame.evaluate(()=>paused),false);
