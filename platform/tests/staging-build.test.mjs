@@ -17,6 +17,7 @@ test('central staging output excludes engine copies, tests and production endpoi
    assert.ok(paths.includes(resolve(out,dirname(file),match[1]).slice(out.length+1)),file+' needs '+match[1]);
   }
  }
- const headers=readFileSync(resolve(out,'_headers'),'utf8');assert.match(headers,/connect-src 'self' https:\/\/boringteacher-vocabulary-api-staging/);assert.match(headers,/frame-src https:\/\/87e18652/);
- const version=JSON.parse(readFileSync(resolve(out,'version.json'),'utf8'));assert.equal(version.environment,'staging');assert.equal(version.engine.buildId,'c633cb915e402af01d9d36e4c3f280b58e8b4e0f');
+ const headers=readFileSync(resolve(out,'_headers'),'utf8');assert.match(headers,/connect-src 'self' https:\/\/boringteacher-vocabulary-api-staging/);assert.match(headers,/frame-src https:\/\/74b043f5/);
+ assert.match(headers,/X-Robots-Tag: noindex/);assert.match(headers,/https:\/\/f7c28497\.bt-vocabulary-racer-preview/);assert.match(headers,/https:\/\/9569a817\.bt-vocabulary-jumper-preview/);
+ const version=JSON.parse(readFileSync(resolve(out,'version.json'),'utf8'));assert.equal(version.environment,'staging');assert.equal(version.engine.buildId,'c227e93c9d73af637419e747f0e0a67e9e097815');
 });

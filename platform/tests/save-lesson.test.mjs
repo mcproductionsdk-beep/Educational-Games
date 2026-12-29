@@ -11,7 +11,16 @@ test('new lesson requests the default folder and reuses its retry key',async()=>
 test('existing lesson retains folder, skips identical retries and detects conflicting edits',async()=>{
  const p=params(),set=randomUUID();p.set('set',set);p.set('revision','2');
  const row={family:'lesson',set_id:set,title:'Earlier',folder_id:randomUUID(),revision:2,deleted_at:null,payload:{snapshot:'#v2.YQ'}};
- const client={get:async()=>row,save:(payload,folder,record)=>{assert.equal(folder,row.folder_id);assert.equal(record,row);return {...row,payload,title:payload.title,revision:3};}};
- Object.assign(row,await saveApprovedLesson(p,client));assert.equal(await saveApprovedLesson(p,client),row);
+ const share=randomUUID();let saves=0;
+ const client={get:async()=>row,save:(payload,folder,record,unused,createShare,key)=>{saves++;assert.equal(folder,row.folder_id);assert.equal(record,row);assert.equal(createShare,true);assert.equal(key,p.get('key'));return {...row,payload,title:payload.title,revision:3,share_id:share};}};
+ Object.assign(row,await saveApprovedLesson(p,client));assert.equal(await saveApprovedLesson(p,client),row);assert.equal(saves,1);assert.equal(row.share_id,share);
  p.set('title','Another title');await assert.rejects(saveApprovedLesson(p,client),{code:'REVISION_CONFLICT'});
+});
+
+test('identical content without a stable share still requires the current revision',async()=>{
+ const p=params(),set=randomUUID();p.set('set',set);p.set('revision','2');
+ const row={family:'lesson',set_id:set,title:p.get('title'),folder_id:randomUUID(),revision:2,deleted_at:null,payload:{snapshot:p.get('snapshot')}};
+ let saves=0;const client={get:async()=>row,save:(payload,folder,record,unused,createShare,key)=>{saves++;assert.equal(createShare,true);assert.equal(key,p.get('key'));return {...row,share_id:randomUUID(),revision:3};}};
+ assert.ok((await saveApprovedLesson(p,client)).share_id);assert.equal(saves,1);
+ row.revision=3;await assert.rejects(saveApprovedLesson(p,client),{code:'REVISION_CONFLICT'});assert.equal(saves,1);
 });
