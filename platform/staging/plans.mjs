@@ -16,13 +16,13 @@ const accountPage=location.pathname.replace(/\/$/,'')==='/account';
 let period=new URLSearchParams(location.search).get('interval')==='yearly'?'yearly':'monthly';
 let context=null,state='loading',epoch=0,pilot=false,testUntil=null;
 let silver=null,billingToken=null,submitting=false;
-async function silverAction(operation,offer){
+async function silverAction(operation,offer,subscriptionRef){
  if(submitting||!billingToken)return;
  submitting=true;
  const status=$('plans-status');status.textContent=operation==='checkout'?'Opening Mollie test checkout…':'Updating subscription…';
  try{
   const response=await fetch('/billing/silver/'+operation,{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
-   headers:{'Content-Type':'application/json','X-Billing-CSRF':billingToken},body:JSON.stringify(offer?{offer}:{})});
+   headers:{'Content-Type':'application/json','X-Billing-CSRF':billingToken},body:JSON.stringify(offer?{offer}:subscriptionRef?{subscriptionRef}:{})});
   const result=await response.json();if(!response.ok)throw Error(result.error);
   if(result.checkout_url){
    const u=new URL(result.checkout_url);
@@ -57,20 +57,22 @@ function showPrices(){
  }
  for(const key of ['monthly','yearly'])$(key).setAttribute('aria-pressed',String(key===period));
 }
-function subscriptionLabel(){return (silver?.offer||'silver-monthly').split('-').map((v,i)=>i?v:v[0].toUpperCase()+v.slice(1)).join(' ');}
+function subscriptionLabel(offer=silver?.offer){return (offer||'silver-monthly').split('-').map((v,i)=>i?v:v[0].toUpperCase()+v.slice(1)).join(' ');}
 function confirmRenewalCancellation(){
  if(submitting||document.getElementById('renewal-dialog'))return;
  const dialog=document.createElement('dialog');dialog.id='renewal-dialog';
  dialog.setAttribute('aria-labelledby','renewal-title');
  dialog.setAttribute('aria-describedby','renewal-description');
- const title=create('h2','Cancel automatic renewal?');title.id='renewal-title';
+ const target=subscriptionLabel(silver?.subscriptionOffer||silver?.offer);
+ const targetRef=silver?.subscriptionRef;
+ const title=create('h2','Cancel '+target+' renewal?');title.id='renewal-title';
  const through=silver?.until?new Date(silver.until).toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}):null;
- const description=create('p',through?'Your '+subscriptionLabel()+' test access continues through '+through+'.':'Your test access continues through the current paid period.');
+ const description=create('p',through&&!silver.graceUntil?'Your '+subscriptionLabel()+' test access continues through '+through+'. Only '+target+' automatic renewal will stop.':silver.graceUntil?'Canceling ends renewal grace. Any remaining paid access is preserved.':'Only '+target+' automatic renewal will stop. Any remaining paid access is preserved.');
  description.id='renewal-description';
  const keep=action('Keep renewal on',()=>dialog.close());keep.autofocus=true;
  const cancel=action('Cancel renewal',()=>{
   dialog.close();
-  void silverAction('cancel');
+  void silverAction('cancel',null,targetRef);
  });
  const actions=document.createElement('div');actions.className='renewal-actions';
  actions.append(keep,cancel);dialog.append(title,description,actions);
@@ -85,10 +87,11 @@ function showAccount(){
  panel.append(create('h2',names[context.plan]+' plan'));
  if(silver?.state){
   const canCancel=['active','pending','suspended'].includes(silver.state)&&silver.renewable;
-  if(silver.until)panel.append(create('p',subscriptionLabel()+' test access through '+new Date(silver.until).toLocaleDateString()+'.'));
-  panel.append(create('p',silver.state==='canceled'?'Automatic renewal canceled.':'Test subscription status · '+silver.state));
-  if(canCancel)panel.append(action('Cancel automatic renewal',confirmRenewalCancellation));
-  else if(!silver.renewable&&!['failed','expired','canceled'].includes(silver.state))panel.append(action('Check payment status',()=>void silverAction('refresh')));
+  if(silver.until)panel.append(create('p',subscriptionLabel()+(silver.graceUntil?' renewal grace through ':' test access through ')+new Date(silver.until).toLocaleDateString()+'.'));
+  const renewalLabel=subscriptionLabel(silver.subscriptionOffer||silver.offer);
+  panel.append(create('p',silver.state==='canceled'?renewalLabel+' automatic renewal canceled.':renewalLabel+' subscription status · '+silver.state));
+  if(canCancel)panel.append(action('Cancel '+renewalLabel+' renewal',confirmRenewalCancellation));
+  else if(!silver.renewable&&!['failed','expired','canceled','completed'].includes(silver.state))panel.append(action('Check payment status',()=>void silverAction('refresh')));
  }
  if(testUntil)panel.append(create('p','Simulated access ends '+new Date(testUntil).toLocaleString()+'.'));
  if(context.limit_kind==='monthly_creation'&&Number.isInteger(context.limit)){
